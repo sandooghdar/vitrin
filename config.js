@@ -2,7 +2,7 @@ window.APP_CONFIG = {
   // ===== آریانت (Arianet BaaS) =====
   API_URL: 'https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1',
   // کلید کامل Anon Key را از پنل آریانت (بخش API Keys و اتصال) کپی و اینجا قرار بده:
-  ANON_KEY: 'اینجا_ANON_KEY_کامل_را_بگذار',
+  ANON_KEY: 'eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfMGZjMDE1ZmEwZDQzZmQxOCIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTI3MTkyMzcsImlhdCI6MTc5NzM1OTIzNywiaXNzIjoiaHR0cHM6Ly9oN3Zkdjl3ZTludjV1MWJuaHc1Zy5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJoN3Zkdjl3ZTludjV1MWJuaHc1ZyIsInJvbGUiOiJhbm9uIn0.XyPF_vC25rTIpsD7-oCtdl8AFEBAUaFB7Fglc7PLCzrd_1T38Ml7x0It0YPMx3lHd79f1GIgd0m_5S0ECzSBSA',
 
   // ===== منطق رأی‌گیری =====
   VOTES_PER_DAY: 3,
