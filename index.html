@@ -1,384 +1,442 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>ویترین | معرفی کانال‌های ایتا</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="style.css">
-<style>
-/* ===== انیمیشن تاس ===== */
-.dice-wrap { position: relative; }
-.btn--dice {
-  width: 38px; height: 38px; border: 1px solid var(--border);
-  background: linear-gradient(135deg, #F97316, #8B5CF6, #3B82F6);
-  background-size: 300% 300%;
-  border-radius: var(--radius); display: grid; place-items: center;
-  color: #fff; padding: 0;
-}
-.btn--dice svg { width: 20px; height: 20px; }
-.btn--dice.rolling {
-  animation: gradientShift 1.2s linear infinite, diceRoll .7s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes gradientShift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-@keyframes diceRoll {
-  0% { transform: rotate(0deg) scale(1); }
-  25% { transform: rotate(90deg) scale(1.12); }
-  50% { transform: rotate(180deg) scale(1); }
-  75% { transform: rotate(270deg) scale(1.12); }
-  100% { transform: rotate(360deg) scale(1); }
-}
-.pulse-ring {
-  position: absolute; inset: -2px; border-radius: var(--radius);
-  border: 2px solid #F97316; opacity: 0; pointer-events: none;
-}
-.pulse-ring.on { animation: pulseRing .8s ease-out infinite; }
-@keyframes pulseRing {
-  0% { transform: scale(1); opacity: .7; }
-  100% { transform: scale(1.7); opacity: 0; }
-}
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ویترین — کانال‌های ایتا</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .btn-dice {
+      position: relative; overflow: visible;
+      transition: background .2s, color .2s;
+    }
+    .btn-dice .dice-emoji {
+      font-size: 20px; line-height: 1;
+      display: inline-block;
+      transition: transform .2s ease;
+    }
+    .btn-dice.rolling {
+      background: linear-gradient(135deg, #F97316, #EF4444, #8B5CF6, #3B82F6, #10B981, #F97316);
+      background-size: 300% 300%;
+      animation: gradientShift 1.4s ease infinite;
+      border-color: transparent;
+    }
+    .btn-dice.rolling .dice-emoji {
+      animation: diceRoll 1.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .btn-dice::after {
+      content: ''; position: absolute; inset: -2px;
+      border-radius: var(--radius); border: 2px solid #F97316;
+      opacity: 0; pointer-events: none;
+    }
+    .btn-dice.rolling::after { animation: pulseRing 1.4s ease-out; }
+    @keyframes diceRoll {
+      0%   { transform: rotate(0deg) scale(1); }
+      15%  { transform: rotate(-30deg) scale(1.3); }
+      30%  { transform: rotate(30deg) scale(1.25); }
+      45%  { transform: rotate(-20deg) scale(1.2); }
+      60%  { transform: rotate(180deg) scale(1.15); }
+      75%  { transform: rotate(540deg) scale(1.1); }
+      100% { transform: rotate(720deg) scale(1); }
+    }
+    @keyframes gradientShift {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes pulseRing {
+      0%   { opacity: 0.8; transform: scale(1); }
+      100% { opacity: 0; transform: scale(2.4); }
+    }
 
-/* فلیکر و فرود کارت‌ها */
-.card--scan { animation: cardFlicker .28s linear infinite; }
-@keyframes cardFlicker {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: .55; transform: scale(.985); }
-}
-.card--land { animation: cardLand .5s cubic-bezier(.34,1.56,.64,1) both; }
-@keyframes cardLand {
-  0% { transform: scale(.92); box-shadow: 0 0 0 3px var(--cat-color, #F97316); }
-  100% { transform: scale(1); box-shadow: var(--shadow-md); }
-}
-.shine {
-  position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%);
-  background-size: 250% 100%; background-position: 120% 0;
-  animation: shineSweep .9s ease-out both;
-}
-@keyframes shineSweep {
-  0% { background-position: 120% 0; }
-  100% { background-position: -60% 0; }
-}
-.sparkle {
-  position: absolute; width: 8px; height: 8px; z-index: 4; pointer-events: none;
-  background: currentColor;
-  clip-path: polygon(50% 0, 61% 35%, 100% 50%, 61% 65%, 50% 100%, 39% 65%, 0 50%, 39% 35%);
-  animation: sparkleOut .7s ease-out both;
-}
-@keyframes sparkleOut {
-  0% { transform: translate(0,0) scale(0); opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; }
-}
-</style>
+    .card.flicker {
+      box-shadow: 0 0 0 2px var(--cat-color), var(--shadow-md);
+      transform: scale(1.025);
+      transition: transform .08s ease, box-shadow .08s ease;
+    }
+
+    .card.winner-land {
+      position: relative;
+      animation: cardLand .9s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 0 0 3px var(--cat-color), 0 0 40px var(--cat-color), var(--shadow-lg);
+      z-index: 2;
+    }
+    .card.winner-land::before {
+      content: ''; position: absolute; inset: -4px;
+      border-radius: var(--radius);
+      background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.7) 50%, transparent 70%);
+      background-size: 200% 100%;
+      animation: shineSweep 1s ease;
+      pointer-events: none; z-index: 3;
+    }
+    @keyframes cardLand {
+      0%   { transform: scale(1) rotate(0); }
+      25%  { transform: scale(1.06) rotate(-1deg); }
+      50%  { transform: scale(1.08) rotate(1deg); }
+      75%  { transform: scale(1.04) rotate(-0.5deg); }
+      100% { transform: scale(1) rotate(0); }
+    }
+    @keyframes shineSweep {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -100% 0; }
+    }
+
+    .sparkle {
+      position: absolute; top: 50%; left: 50%;
+      width: 8px; height: 8px;
+      background: var(--color, #F97316);
+      border-radius: 50%; pointer-events: none; z-index: 5;
+      animation: sparkleOut .9s ease-out forwards;
+      filter: drop-shadow(0 0 4px var(--color, #F97316));
+    }
+    @keyframes sparkleOut {
+      0%   { transform: translate(-50%, -50%) scale(1.5); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0); opacity: 0; }
+    }
+
+    .vote-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 3px 8px;
+      font-size: 0.75rem; font-weight: 600; color: var(--text-2);
+    }
+    .vote-pill strong { color: var(--text); }
+  </style>
 </head>
-<body class="not-ready">
+<body>
 
-<header class="app-header">
-  <div class="container">
-    <div class="header-row">
-      <h1 class="app-title">ویترین<small>کانال‌های برگزیدهٔ ایتا</small></h1>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <div class="dice-wrap">
-          <span class="pulse-ring" id="pulseRing"></span>
-          <button class="btn--dice" id="diceBtn" aria-label="کانال تصادفی" title="تاسِ شانس">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">ویترین <small>امروز</small></h1>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="vote-pill" id="votePill" title="سهم رأی امروز">
+            <strong>۳</strong> رأی
+          </span>
+          <button class="btn-icon btn-dice" id="randomBtn" aria-label="کانال تصادفی" title="کانال تصادفی">
+            <span class="dice-emoji" aria-hidden="true">🎲</span>
           </button>
         </div>
-        <span class="chip" id="votePill" title="رأی‌های امروز">۳ رأی</span>
+      </div>
+
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="search" id="searchInput" placeholder="جستجوی کانال یا دسته..." autocomplete="off">
+      </div>
+
+      <div class="filters" role="tablist">
+        <button class="chip active" data-cat="all" role="tab">همه</button>
+        <button class="chip" data-cat="shopping" role="tab">فروشگاهی</button>
+        <button class="chip" data-cat="service" role="tab">خدمات</button>
+        <button class="chip" data-cat="education" role="tab">آموزشی</button>
+        <button class="chip" data-cat="entertainment" role="tab">سرگرمی</button>
+        <button class="chip" data-cat="news" role="tab">خبری</button>
+        <button class="chip" data-cat="new" role="tab">تازه‌ها</button>
       </div>
     </div>
-    <div class="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-      <input type="search" id="searchInput" placeholder="جستجوی نام یا توضیح کانال…" autocomplete="off">
+  </header>
+
+  <main class="container">
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item active" href="index.html" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>ویترین</span>
+      </a>
+      <a class="nav-item" href="index.html#search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>کاوش</span>
+      </a>
+      <a class="nav-item nav-item--cta" href="register.html" aria-label="ثبت کانال">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      </a>
+      <a class="nav-item" href="ranking.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+        <span>رتبه‌بندی</span>
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>من</span>
+      </a>
     </div>
-    <div class="filters" id="filters">
-      <button class="chip active" data-filter="all">همه</button>
-      <button class="chip" data-filter="new">تازه‌ها</button>
-      <button class="chip" data-filter="shopping">فروشگاهی</button>
-      <button class="chip" data-filter="service">خدمات</button>
-      <button class="chip" data-filter="education">آموزشی</button>
-      <button class="chip" data-filter="entertainment">سرگرمی</button>
-      <button class="chip" data-filter="news">خبری</button>
-    </div>
-  </div>
-</header>
+  </nav>
 
-<main class="container">
-  <div class="grid" id="grid" style="display:grid; grid-template-columns:1fr; gap:10px; padding-block:12px;"></div>
-</main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<nav class="bottom-nav">
-  <div class="nav-inner">
-    <button class="nav-item active" aria-label="ویترین">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>
-      <span>ویترین</span>
-    </button>
-    <button class="nav-item" onclick="location.href='ranking.html'" aria-label="رتبه‌بندی">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M6 3h12v6a6 6 0 0 1-12 0z"/><path d="M6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3"/></svg>
-      <span>رتبه‌ها</span>
-    </button>
-    <button class="nav-item nav-item--cta" onclick="location.href='register.html'" aria-label="ثبت کانال">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      <span>ثبت</span>
-    </button>
-    <button class="nav-item" aria-label="درباره">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
-      <span>درباره</span>
-    </button>
-    <button class="nav-item" aria-label="من">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
-      <span>من</span>
-    </button>
-  </div>
-</nav>
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const FA = '۰۱۲۳۴۵۶۷۸۹';
+    const toFa = n => String(n).replace(/\d/g, d => FA[d]);
+    const toEn = s => String(s).replace(/[۰-۹]/g, d => FA.indexOf(d));
+    const wait = ms => new Promise(r => setTimeout(r, ms));
 
-<div class="toast" id="toast"></div>
+    const grid = document.getElementById('grid');
+    const searchInput = document.getElementById('searchInput');
+    const chips = document.querySelectorAll('.chip');
+    const votePill = document.getElementById('votePill');
+    const randomBtn = document.getElementById('randomBtn');
+    const toastEl = document.getElementById('toast');
 
-<script src="config.js"></script>
-<script src="data.js"></script>
-<script>
-(function () {
-  const grid = document.getElementById('grid');
-  const toast = document.getElementById('toast');
-  let channels = [];
-  let filter = 'all';
-  let query = '';
-  let rolling = false;
-
-  function showToast(msg) {
-    toast.textContent = msg;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 2200);
-  }
-
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, c =>
-      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-
-  function injectSkeletons() {
-    grid.innerHTML = Array.from({length: 4}, () => `
-      <div class="card card--skeleton">
-        <div class="sk-head">
-          <div class="sk sk--avatar"></div>
-          <div><div class="sk sk--line"></div><div class="sk sk--desc"></div></div>
-        </div>
-        <div class="sk sk--desc"></div>
-        <div class="sk sk--desc2"></div>
-        <div class="sk-row"><div class="sk sk--btn"></div><div class="sk sk--btn"></div></div>
-      </div>`).join('');
-  }
-
-  function cardHTML(ch) {
-    const cat = window.APP_CONFIG.CATEGORIES[ch.category] || { label: ch.category };
-    const voted = Store.hasVotedToday(ch.id);
-    const winner = Store.topToday() && Store.topToday().id === ch.id;
-    const initial = esc(ch.avatarChar || (ch.name || '?').trim()[0]);
-    return `
-    <article class="card card--real" data-cat="${esc(ch.category)}" data-id="${esc(ch.id)}">
-      ${winner ? `<span class="winner-badge" title="برندهٔ امروز">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14v4a7 7 0 0 1-14 0zM4 5H2v2a4 4 0 0 0 4 4M20 5h2v2a4 4 0 0 1-4 4M9 14h6l-.5 4h-5z"/></svg>
-      </span>` : ''}
-      <div class="card__head">
-        <div class="card__avatar">${initial}</div>
-        <div class="card__id">
-          <div class="card__name-row">
-            <h3 class="card__name">${esc(ch.name)}</h3>
-            <span class="status status--${esc(ch.status || 'pending')}"
-              title="${ch.status === 'verified' ? 'تأییدشده' : 'در انتظار تأیید'}"></span>
-          </div>
-          <span class="card__cat">${esc(cat.label)}</span>
-        </div>
-      </div>
-      <p class="card__desc">${esc(ch.desc)}</p>
-      <div class="card__foot">
-        <button class="btn btn--vote ${voted ? 'voted' : ''}" data-vote="${esc(ch.id)}" aria-label="رأی">
-          ${voted
-            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
-            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/></svg>'}
-          ${ch.votes || 0}
-        </button>
-        <a class="btn btn--view" href="${esc(ch.link)}" target="_blank" rel="noopener">
-          مشاهده
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
-        </a>
-        <a class="app-badge" href="${esc(ch.link)}" target="_blank" rel="noopener" title="باز کردن در ایتا" aria-label="ایتا">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>
-        </a>
-      </div>
-    </article>`;
-  }
-
-  function matches(ch) {
-    if (filter === 'new') {
-      const age = (Date.now() - new Date(ch.createdAt).getTime()) / 86400000;
-      if (age > 7) return false;
-    } else if (filter !== 'all' && ch.category !== filter) {
-      return false;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
     }
-    if (query) {
-      const q = query.toLowerCase();
-      const hay = ((ch.name || '') + ' ' + (ch.desc || '')).toLowerCase();
-      if (!hay.includes(q)) return false;
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
-    return true;
-  }
 
-  function renderCards() {
-    const list = channels.filter(matches);
-    if (!list.length) {
-      grid.innerHTML = `<div class="empty">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <div>چیزی پیدا نشد</div>
-      </div>`;
-      return;
+    function isNew(c) {
+      if ((c.votes || 0) < 5) return true;
+      const age = Date.now() - new Date(c.created_at || Date.now()).getTime();
+      return age < 7 * 24 * 3600 * 1000;
     }
-    grid.innerHTML = list.map(cardHTML).join('');
-  }
 
-  function updateVotePill() {
-    const n = Store.remainingVotes();
-    const pill = document.getElementById('votePill');
-    pill.textContent = n > 0 ? `${n} رأی` : 'رأی‌ها تمام شد';
-    if (n === 0) pill.style.opacity = '.55';
-  }
+    function statusClass(s) {
+      return s === 'verified' ? 'status--verified'
+           : s === 'reported' ? 'status--reported'
+           : 'status--pending';
+    }
 
-  grid.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-vote]');
-    if (!btn) return;
-    const id = btn.dataset.vote;
-    const res = await Store.castVote(id);
-    if (res.ok) {
-      const ch = channels.find(c => c.id === id);
-      if (ch) ch.votes = (ch.votes || 0) + 1;
+    function catLabel(cat) {
+      const c = window.APP_CONFIG.CATEGORIES[cat];
+      return c ? c.label : cat;
+    }
+
+    function injectSkeletons() {
+      grid.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const sk = document.createElement('article');
+        sk.className = 'card card--skeleton';
+        sk.setAttribute('aria-hidden', 'true');
+        sk.innerHTML = `
+          <div class="sk-head"><div class="sk sk--avatar"></div><div><div class="sk sk--line"></div><div class="sk" style="height:12px;width:35%"></div></div></div>
+          <div class="sk sk--desc"></div>
+          <div class="sk sk--desc2"></div>
+          <div class="sk-row"><div class="sk sk--btn"></div><div class="sk sk--btn"></div></div>
+        `;
+        grid.appendChild(sk);
+      }
+    }
+
+    function renderCards() {
+      const top = Store.topToday();
+      const topId = top ? String(top.id) : null;
+      grid.innerHTML = '';
+
+      Store.data.channels.forEach(ch => {
+        const isWinner = topId && String(ch.id) === topId && (top.periodVotes > 0);
+        const isNewTag = isNew(ch);
+        const card = document.createElement('article');
+        card.className = 'card card--real';
+        card.dataset.cat = ch.category || 'news';
+        card.dataset.id = String(ch.id);
+        card.dataset.isnew = isNewTag ? '1' : '0';
+
+        const avatarInner = ch.avatarUrl
+          ? `<img src="${escapeHtml(ch.avatarUrl)}" alt="">`
+          : escapeHtml(ch.avatar_char || ch.name.slice(0, 1));
+
+        const voted = Store.hasVotedToday(ch.id);
+
+        card.innerHTML = `
+          ${isWinner ? `<span class="winner-badge" title="برنده امروز">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 18h20v2H2zm0-2l3-9 4 5 3-7 3 7 4-5 3 9z"/></svg>
+          </span>` : ''}
+          <header class="card__head">
+            <div class="card__avatar">${avatarInner}</div>
+            <div class="card__id">
+              <div class="card__name-row">
+                <h2 class="card__name">${escapeHtml(ch.name)}</h2>
+                <span class="status ${statusClass(ch.status)}"></span>
+              </div>
+              <span class="card__cat">${escapeHtml(catLabel(ch.category))}</span>
+            </div>
+          </header>
+          <p class="card__desc">${escapeHtml(ch.description || '')}</p>
+          <footer class="card__foot">
+            <button class="btn btn--vote ${voted ? 'voted' : ''}" type="button" data-id="${ch.id}">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              <span class="count">${toFa(ch.votes || 0)}</span>
+            </button>
+            <a class="btn btn--view" href="${escapeHtml(ch.link || '#')}" target="_blank" rel="noopener">مشاهده کانال</a>
+            <a class="app-badge" href="index.html" title="ویترین" aria-label="ویترین">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+              </svg>
+            </a>
+          </footer>
+        `;
+        grid.appendChild(card);
+      });
+
+      if (!Store.data.channels.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <p>هنوز کانالی ثبت نشده. اولین نفر باش!</p>
+        `;
+        grid.appendChild(empty);
+      }
+    }
+
+    function updateVotePill() {
+      const remaining = Store.remainingVotes();
+      votePill.innerHTML = `<strong>${toFa(remaining)}</strong> رأی`;
+    }
+
+    function applyFilter() {
+      const q = searchInput.value.trim().toLowerCase();
+      const activeCat = document.querySelector('.chip.active').dataset.cat;
+      let visible = 0;
+
+      document.querySelectorAll('.card--real').forEach(card => {
+        const cat = card.dataset.cat;
+        const isnew = card.dataset.isnew === '1';
+        const text = card.textContent.toLowerCase();
+
+        const matchQ = !q || text.includes(q);
+        const matchCat =
+          activeCat === 'all' ? true :
+          activeCat === 'new' ? isnew :
+          cat === activeCat;
+
+        const show = matchQ && matchCat;
+        card.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+
+      const empty = grid.querySelector('.empty');
+      if (empty) empty.hidden = visible > 0 || !Store.data.channels.length;
+    }
+
+    grid.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.btn--vote');
+      if (!btn) return;
+
+      const id = btn.dataset.id;
+      if (btn.classList.contains('voted')) {
+        showToast('امروز به این کانال رأی دادی');
+        return;
+      }
+      if (Store.remainingVotes() <= 0) {
+        showToast('سهم رأی امروزت تمام شد. فردا برگرد!');
+        return;
+      }
+
+      btn.classList.add('voted');
+      const countEl = btn.querySelector('.count');
+      const prev = parseInt(toEn(countEl.textContent), 10) || 0;
+      countEl.textContent = toFa(prev + 1);
+      updateVotePill();
+
+      const result = await Store.castVote(id);
+      if (!result.ok) {
+        btn.classList.remove('voted');
+        countEl.textContent = toFa(prev);
+        updateVotePill();
+        if (result.reason === 'already') showToast('قبلاً رأی داده بودی');
+        else if (result.reason === 'no-votes') showToast('سهم امروزت تمام شد');
+      } else {
+        updateVotePill();
+      }
+    });
+
+    let rolling = false;
+
+    function flick(card) {
+      card.classList.add('flicker');
+      setTimeout(() => card.classList.remove('flicker'), 90);
+    }
+
+    function burstSparkles(card, color) {
+      for (let i = 0; i < 10; i++) {
+        const s = document.createElement('span');
+        s.className = 'sparkle';
+        s.style.setProperty('--color', color);
+        const angle = (i * 36) * Math.PI / 180;
+        const dist = 80 + Math.random() * 60;
+        s.style.setProperty('--dx', (Math.cos(angle) * dist).toFixed(0) + 'px');
+        s.style.setProperty('--dy', (Math.sin(angle) * dist).toFixed(0) + 'px');
+        card.appendChild(s);
+        setTimeout(() => s.remove(), 950);
+      }
+    }
+
+    async function rollDice() {
+      if (rolling) return;
+      const visible = [...document.querySelectorAll('.card--real')].filter(c => c.style.display !== 'none');
+      if (!visible.length) {
+        showToast('چیزی برای انتخاب نیست');
+        return;
+      }
+      rolling = true;
+      randomBtn.classList.add('rolling');
+
+      for (let i = 0; i < 9; i++) {
+        flick(visible[i % visible.length]);
+        await wait(70);
+      }
+      for (const delay of [140, 200, 280, 380]) {
+        flick(visible[Math.floor(Math.random() * visible.length)]);
+        await wait(delay);
+      }
+
+      const winner = visible[Math.floor(Math.random() * visible.length)];
+      winner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      await wait(280);
+
+      winner.classList.add('winner-land');
+      const color = getComputedStyle(winner).getPropertyValue('--cat-color').trim() || '#F97316';
+      burstSparkles(winner, color);
+
+      setTimeout(() => {
+        winner.classList.remove('winner-land');
+        randomBtn.classList.remove('rolling');
+        rolling = false;
+      }, 2400);
+    }
+
+    randomBtn.addEventListener('click', rollDice);
+
+    (async function boot() {
+      injectSkeletons();
+      await Store.init();
+      await wait(900);
       renderCards();
       updateVotePill();
-      showToast('رأی شما ثبت شد ✓');
-    } else if (res.reason === 'already') {
-      showToast('امروز به این کانال رأی داده‌اید');
-    } else if (res.reason === 'no-votes') {
-      showToast('رأی‌های امروزتان تمام شد؛ فردا دوباره!');
-    } else {
-      showToast('خطا در ثبت رأی؛ دوباره تلاش کنید');
-    }
-  });
+      document.body.classList.add('ready');
+      applyFilter();
 
-  document.getElementById('searchInput').addEventListener('input', (e) => {
-    query = e.target.value.trim();
-    renderCards();
-  });
+      searchInput.addEventListener('input', applyFilter);
+      chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          chips.forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          applyFilter();
+        });
+      });
 
-  document.getElementById('filters').addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (!chip) return;
-    document.querySelectorAll('#filters .chip').forEach(c => c.classList.remove('active'));
-    chip.classList.add('active');
-    filter = chip.dataset.filter;
-    renderCards();
-  });
-
-  /* ===== تاسِ شانس ===== */
-  const diceBtn = document.getElementById('diceBtn');
-  const pulseRing = document.getElementById('pulseRing');
-
-  function flick(el, color) {
-    el.classList.add('card--scan');
-  }
-  function unflickAll() {
-    grid.querySelectorAll('.card').forEach(c => c.classList.remove('card--scan'));
-  }
-  function burstSparkles(card) {
-    const color = getComputedStyle(card).getPropertyValue('--cat-color') || '#F97316';
-    for (let i = 0; i < 8; i++) {
-      const s = document.createElement('span');
-      s.className = 'sparkle';
-      const angle = (Math.PI * 2 / 8) * i + Math.random() * .5;
-      const dist = 34 + Math.random() * 22;
-      s.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
-      s.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
-      s.style.color = color;
-      s.style.left = '50%';
-      s.style.top = '40%';
-      card.appendChild(s);
-      setTimeout(() => s.remove(), 800);
-    }
-  }
-
-  async function rollDice() {
-    if (rolling) return;
-    const pool = channels.filter(matches);
-    if (pool.length < 2) { showToast('برای تاس، چند کانال بیشتر لازم است'); return; }
-    rolling = true;
-    diceBtn.classList.add('rolling');
-    pulseRing.classList.add('on');
-
-    // فاز ۱: اسکن سریع
-    let cards = grid.querySelectorAll('.card');
-    let idx = 0;
-    for (let i = 0; i < 9; i++) {
-      cards = grid.querySelectorAll('.card');
-      cards.forEach(c => c.classList.remove('card--scan'));
-      const el = cards[idx % cards.length];
-      if (el) el.classList.add('card--scan');
-      idx++;
-      await new Promise(r => setTimeout(r, 70));
-    }
-    // فاز ۲: کند شدن
-    const slow = [140, 200, 280, 380];
-    for (const ms of slow) {
-      cards.forEach(c => c.classList.remove('card--scan'));
-      const el = cards[idx % cards.length];
-      if (el) el.classList.add('card--scan');
-      idx++;
-      await new Promise(r => setTimeout(r, ms));
-    }
-    // فاز ۳: برنده
-    unflickAll();
-    const winner = pool[Math.floor(Math.random() * pool.length)];
-    const winCard = grid.querySelector(`.card[data-id="${winner.id}"]`);
-    if (winCard) {
-      winCard.classList.add('card--land');
-      const shine = document.createElement('span');
-      shine.className = 'shine';
-      winCard.appendChild(shine);
-      setTimeout(() => shine.remove(), 1000);
-      burstSparkles(winCard);
-      winCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => winCard.classList.remove('card--land'), 600);
-    }
-    diceBtn.classList.remove('rolling');
-    pulseRing.classList.remove('on');
-    rolling = false;
-    showToast('شانست به این کانال خورد! 🎲');
-  }
-  diceBtn.addEventListener('click', rollDice);
-
-  /* ===== شروع ===== */
-  async function boot() {
-    injectSkeletons();
-    await Store.init();
-    if (!Store.data.channels.length) {
-      Store.data.channels = window.APP_CONFIG.SEED_CHANNELS.slice();
-      await Store.save();
-    }
-    channels = Store.data.channels;
-    document.body.classList.add('ready');
-    renderCards();
-    updateVotePill();
-    setInterval(async () => {
-      if (!Store.remote) return;
-      await Store.load();
-      channels = Store.data.channels;
-      renderCards();
-    }, window.APP_CONFIG.POLL_INTERVAL);
-  }
-  boot();
-})();
-</script>
+      setInterval(async () => {
+        if (rolling) return;
+        await Store.load();
+        document.querySelectorAll('.card--real').forEach(card => {
+          const ch = Store.data.channels.find(c => String(c.id) === card.dataset.id);
+          const countEl = card.querySelector('.count');
+          if (ch && countEl) countEl.textContent = toFa(ch.votes || 0);
+        });
+      }, window.APP_CONFIG.POLL_INTERVAL);
+    })();
+  </script>
 </body>
 </html>

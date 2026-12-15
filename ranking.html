@@ -1,175 +1,204 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>رتبه‌بندی | ویترین</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="style.css">
-<style>
-.tabs {
-  display: flex; gap: 6px; margin-bottom: 12px;
-}
-.tab {
-  flex: 1; height: 40px; background: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--radius);
-  font-family: inherit; font-size: 0.8125rem; font-weight: 600;
-  color: var(--text-2); transition: all .15s;
-}
-.tab.active { background: var(--text); color: var(--surface); border-color: var(--text); }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>رتبه‌بندی — ویترین</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .rank-wrap { padding: 16px 0 24px; }
+    .rank-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 4px; }
+    .rank-sub { font-size: 0.8125rem; color: var(--muted); margin: 0 0 16px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tabs button {
+      flex: 1; height: 38px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); font-size: 0.8125rem; font-weight: 600;
+      color: var(--text-2); transition: all .15s;
+    }
+    .tabs button:hover { background: var(--surface-2); }
+    .tabs button.active { background: var(--text); color: var(--surface); border-color: var(--text); }
 
-.rank-list { display: flex; flex-direction: column; gap: 8px; }
-.rank-item {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--cat-tint, var(--surface));
-  border: 1px solid var(--cat-border, var(--border));
-  border-radius: var(--radius); padding: 12px 14px;
-  box-shadow: var(--shadow-sm); min-height: 64px;
-  transition: transform .15s, box-shadow .15s;
-}
-.rank-item:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
-.rank-item[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: var(--tint-shopping);      --cat-border: var(--border-shopping); }
-.rank-item[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: var(--tint-service);       --cat-border: var(--border-service); }
-.rank-item[data-cat="education"]     { --cat-color: #10B981; --cat-tint: var(--tint-education);     --cat-border: var(--border-education); }
-.rank-item[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: var(--tint-entertainment); --cat-border: var(--border-entertainment); }
-.rank-item[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: var(--tint-news);          --cat-border: var(--border-news); }
+    .rank-list { display: flex; flex-direction: column; gap: 8px; }
+    .rank-item {
+      position: relative;
+      display: flex; align-items: center; gap: 12px;
+      background: var(--cat-tint, var(--surface));
+      border: 1px solid var(--cat-border, var(--border));
+      border-radius: var(--radius);
+      padding: 12px 14px; box-shadow: var(--shadow-sm);
+      transition: transform .15s, box-shadow .15s;
+      animation: fadeUp .4s ease both;
+    }
+    .rank-item:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .rank-item[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: var(--tint-shopping);      --cat-border: var(--border-shopping); }
+    .rank-item[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: var(--tint-service);       --cat-border: var(--border-service); }
+    .rank-item[data-cat="education"]     { --cat-color: #10B981; --cat-tint: var(--tint-education);     --cat-border: var(--border-education); }
+    .rank-item[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: var(--tint-entertainment); --cat-border: var(--border-entertainment); }
+    .rank-item[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: var(--tint-news);          --cat-border: var(--border-news); }
 
-.rank-num {
-  width: 30px; height: 30px; flex-shrink: 0;
-  display: grid; place-items: center;
-  border-radius: var(--radius);
-  background: var(--surface-2); color: var(--text-2);
-  font-weight: 800; font-size: 0.875rem;
-}
-.rank-item:nth-child(1) .rank-num { background: linear-gradient(135deg, #FBBF24, #F59E0B); color: #fff; }
-.rank-item:nth-child(2) .rank-num { background: linear-gradient(135deg, #D1D5DB, #9CA3AF); color: #fff; }
-.rank-item:nth-child(3) .rank-num { background: linear-gradient(135deg, #F59E0B, #B45309); color: #fff; }
+    .rank-num {
+      width: 34px; height: 34px; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); font-weight: 800; font-size: 0.9375rem;
+      color: var(--text);
+    }
+    .rank-item:nth-child(1) .rank-num {
+      background: linear-gradient(135deg, #FBBF24, #F59E0B);
+      color: #fff; border-color: transparent;
+    }
+    .rank-item:nth-child(2) .rank-num {
+      background: linear-gradient(135deg, #D1D5DB, #9CA3AF);
+      color: #fff; border-color: transparent;
+    }
+    .rank-item:nth-child(3) .rank-num {
+      background: linear-gradient(135deg, #F59E0B, #B45309);
+      color: #fff; border-color: transparent;
+    }
 
-.rank-body { flex: 1; min-width: 0; }
-.rank-name {
-  font-size: 0.875rem; font-weight: 700; margin: 0;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  display: flex; align-items: center; gap: 6px;
-}
-.rank-meta {
-  font-size: 0.6875rem; color: var(--muted); margin-top: 2px;
-}
-.rank-votes {
-  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
-  font-size: 0.8125rem; font-weight: 700; color: var(--cat-color);
-}
-.rank-votes svg { width: 14px; height: 14px; }
+    .rank-body { flex: 1; min-width: 0; }
+    .rank-name-row { display: flex; align-items: center; gap: 6px; }
+    .rank-name {
+      font-size: 0.9375rem; font-weight: 700; margin: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .rank-cat { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .rank-votes {
+      display: flex; align-items: center; gap: 4px;
+      font-weight: 700; font-size: 0.875rem; color: var(--cat-color);
+      flex-shrink: 0;
+    }
+    .rank-votes svg { width: 14px; height: 14px; }
+    .rank-votes span { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
 
-.empty {
-  text-align: center; padding: 40px 16px; color: var(--muted); font-size: 0.875rem;
-}
-.empty svg { width: 48px; height: 48px; opacity: 0.4; margin-bottom: 8px; }
-</style>
+    .empty {
+      text-align: center; padding: 32px 16px;
+      color: var(--muted); font-size: 0.875rem;
+    }
+    .empty svg { width: 48px; height: 48px; opacity: 0.4; margin-bottom: 8px; }
+  </style>
 </head>
 <body>
-
-<header class="app-header">
-  <div class="container">
-    <div class="header-row">
-      <h1 class="app-title">رتبه‌بندی<small>بر اساس رأی مخاطبان</small></h1>
-      <a class="back-link" href="index.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-        ویترین
-      </a>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">ویترین <small>رتبه‌بندی</small></h1>
+      </div>
     </div>
-  </div>
-</header>
+  </header>
 
-<main class="container">
-  <div class="tabs" id="tabs" style="margin-top:12px;">
-    <button class="tab active" data-period="day">امروز</button>
-    <button class="tab" data-period="week">هفته</button>
-    <button class="tab" data-period="month">ماه</button>
-  </div>
-  <div class="rank-list" id="rankList"></div>
-</main>
+  <main class="container rank-wrap">
+    <h2 class="rank-title">برترین‌های ویترین</h2>
+    <p class="rank-sub">بر اساس رأی کاربران. هر روز ۳ رأی می‌توانی بدهی.</p>
 
-<nav class="bottom-nav">
-  <div class="nav-inner">
-    <button class="nav-item" onclick="location.href='index.html'" aria-label="ویترین">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>
-      <span>ویترین</span>
-    </button>
-    <button class="nav-item active" aria-label="رتبه‌بندی">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M6 3h12v6a6 6 0 0 1-12 0z"/><path d="M6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3"/></svg>
-      <span>رتبه‌ها</span>
-    </button>
-    <button class="nav-item nav-item--cta" onclick="location.href='register.html'" aria-label="ثبت کانال">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      <span>ثبت</span>
-    </button>
-    <button class="nav-item" aria-label="درباره">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
-      <span>درباره</span>
-    </button>
-    <button class="nav-item" aria-label="من">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
-      <span>من</span>
-    </button>
-  </div>
-</nav>
+    <div class="tabs" id="tabs" role="tablist">
+      <button class="active" data-period="day" role="tab">امروز</button>
+      <button data-period="week" role="tab">این هفته</button>
+      <button data-period="month" role="tab">این ماه</button>
+    </div>
 
-<script src="config.js"></script>
-<script src="data.js"></script>
-<script>
-(function () {
-  const list = document.getElementById('rankList');
-  let period = 'day';
+    <div class="rank-list" id="rankList"></div>
+  </main>
 
-  function fa(n) { return String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]); }
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, c =>
-      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>ویترین</span></a>
+      <a class="nav-item" href="index.html#search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>کاوش</span></a>
+      <a class="nav-item nav-item--cta" href="register.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></a>
+      <a class="nav-item active" href="ranking.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>رتبه‌بندی</span></a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>من</span></a>
+    </div>
+  </nav>
 
-  function render() {
-    const ranked = Store.getRankings(period);
-    if (!ranked.length) {
-      list.innerHTML = `<div class="empty">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 21h8M12 17v4M6 3h12v6a6 6 0 0 1-12 0z"/><path d="M6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3"/></svg>
-        <div>هنوز رأیی در این بازه ثبت نشده</div>
-      </div>`;
-      return;
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const FA = '۰۱۲۳۴۵۶۷۸۹';
+    const toFa = n => String(n).replace(/\d/g, d => FA[d]);
+
+    const rankList = document.getElementById('rankList');
+    const tabs = document.getElementById('tabs');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
     }
-    list.innerHTML = ranked.map((ch, i) => {
-      const cat = window.APP_CONFIG.CATEGORIES[ch.category] || { label: ch.category };
-      return `
-      <article class="rank-item" data-cat="${esc(ch.category)}">
-        <span class="rank-num">${fa(i + 1)}</span>
-        <div class="rank-body">
-          <h3 class="rank-name">
-            ${esc(ch.name)}
-            <span class="status status--${esc(ch.status || 'pending')}"></span>
-          </h3>
-          <div class="rank-meta">${esc(cat.label)}${ch.status === 'verified' ? ' · تأییدشده' : ''}</div>
-        </div>
-        <span class="rank-votes">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/></svg>
-          ${fa(ch.periodVotes)}
-        </span>
-      </article>`;
-    }).join('');
-  }
 
-  document.getElementById('tabs').addEventListener('click', (e) => {
-    const tab = e.target.closest('.tab');
-    if (!tab) return;
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    period = tab.dataset.period;
-    render();
-  });
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
 
-  (async function boot() {
-    await Store.init();
-    render();
-  })();
-})();
-</script>
+    function catLabel(cat) {
+      const c = window.APP_CONFIG.CATEGORIES[cat];
+      return c ? c.label : cat;
+    }
+
+    function renderRankings(period) {
+      const ranked = Store.getRankings(period);
+      rankList.innerHTML = '';
+
+      if (!ranked.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <p>در این بازه هنوز رأیی ثبت نشده.</p>
+        `;
+        rankList.appendChild(empty);
+        return;
+      }
+
+      ranked.forEach((ch, i) => {
+        const item = document.createElement('article');
+        item.className = 'rank-item';
+        item.dataset.cat = ch.category || 'news';
+        item.style.animationDelay = (i * 0.05) + 's';
+
+        const avatarInner = ch.avatarUrl
+          ? `<img src="${escapeHtml(ch.avatarUrl)}" alt="">`
+          : escapeHtml(ch.avatar_char || ch.name.slice(0, 1));
+
+        item.innerHTML = `
+          <span class="rank-num">${toFa(i + 1)}</span>
+          <div class="rank-body">
+            <div class="rank-name-row">
+              <h3 class="rank-name">${escapeHtml(ch.name)}</h3>
+            </div>
+            <div class="rank-cat">${escapeHtml(catLabel(ch.category))}</div>
+          </div>
+          <div class="rank-votes">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            ${toFa(ch.periodVotes)}
+            <span>رأی</span>
+          </div>
+        `;
+        rankList.appendChild(item);
+      });
+    }
+
+    tabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      tabs.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderRankings(btn.dataset.period);
+    });
+
+    (async function boot() {
+      await Store.init();
+      renderRankings('day');
+    })();
+  </script>
 </body>
 </html>

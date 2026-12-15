@@ -1,9 +1,6 @@
 (function () {
   const cfg = window.APP_CONFIG;
-  const LS = {
-    cache: 'wv_cache',
-    userId: 'wv_uid',
-  };
+  const LS = { cache: 'wv_cache_v2', userId: 'wv_uid' };
 
   function getUserId() {
     let id = localStorage.getItem(LS.userId);
@@ -18,76 +15,126 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  async function fetchRemote() {
-    if (!cfg.STORAGE_BIN_ID) throw new Error('storage not configured');
-    const res = await fetch(`${cfg.API_BASE}/${cfg.STORAGE_BIN_ID}`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('fetch ' + res.status);
-    const json = await res.json();
-    return json && json.data !== undefined ? json.data : json;
+  function headers(extra = {}) {
+    return {
+      apikey: cfg.ANON_KEY,
+      Authorization: `Bearer ${cfg.ANON_KEY}`,
+      'Content-Type': 'application/json',
+      ...extra,
+    };
   }
 
-  async function saveRemote(data) {
-    if (!cfg.STORAGE_BIN_ID) throw new Error('storage not configured');
-    const res = await fetch(`${cfg.API_BASE}/${cfg.STORAGE_BIN_ID}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
+  async function api(path, options = {}) {
+    const res = await fetch(`${cfg.API_URL}/${path}`, {
+      ...options,
+      headers: headers(options.headers || {}),
     });
-    if (!res.ok) throw new Error('save ' + res.status);
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`API ${res.status}: ${text}`);
+    }
+    const txt = await res.text();
+    return txt ? JSON.parse(txt) : null;
   }
 
   function loadCache() {
     try { return JSON.parse(localStorage.getItem(LS.cache) || 'null'); } catch { return null; }
   }
+
   function saveCache(data) {
     try { localStorage.setItem(LS.cache, JSON.stringify(data)); } catch {}
+  }
+
+  // اتصال اختیاری به ایتا برای اطلاع‌رسانی کانال جدید یا برندگان
+  async function notifyEitaa(text) {
+    if (!cfg.EITAA || !cfg.EITAA.ENABLED) return { ok: false, reason: 'disabled' };
+
+    const target = cfg.EITAA.PROXY_URL || 'https://eitaayar.ir/api/' + (cfg.EITAA.TOKEN || '') + '/sendMessage';
+    const payload = {
+      chat_id: cfg.EITAA.CHAT_ID,
+      text,
+    };
+
+    try {
+      if (!cfg.EITAA.PROXY_URL) {
+        // اگر مستقیم به eitaayar ارسال شود، ممکن است CORS یا افشای توکن رخ دهد؛
+        // پس فقط در صورت تنظیم PROXY_URL توصیه می‌شود.
+        await fetch(target, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        return { ok: true, mode: 'no-cors' };
+      }
+
+      const res = await fetch(target, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return { ok: res.ok };
+    } catch (e) {
+      console.warn('ارسال به ایتا ناموفق بود:', e);
+      return { ok: false, error: String(e) };
+    }
   }
 
   const Store = {
     userId: getUserId(),
     data: { channels: [], votes: [] },
-    remote: false,
+    online: false,
 
     async init() {
-      this.remote = !!cfg.STORAGE_BIN_ID;
       return this.load();
     },
 
     async load() {
-      let data = null;
-      if (this.remote) {
-        try { data = await fetchRemote(); } catch (e) { console.warn('remote load failed', e); }
-      }
-      if (!data || !Array.isArray(data.channels)) {
-        data = loadCache();
-      }
-      if (!data || !Array.isArray(data.channels)) {
-        data = { channels: [], votes: [], version: 1 };
-      }
-      if (!Array.isArray(data.votes)) data.votes = [];
-      this.data = data;
-      saveCache(data);
-      return data;
-    },
+      try {
+        let channels = await api('channels?select=*&order=votes.desc');
+        if (!channels || !channels.length) {
+          const seeded = await api('channels', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify(cfg.SEED_CHANNELS),
+          });
+          channels = Array.isArray(seeded) ? seeded : [];
+        }
 
-    async save() {
-      this.data.updatedAt = new Date().toISOString();
-      saveCache(this.data);
-      if (this.remote) {
-        try { await saveRemote(this.data); } catch (e) { console.warn('remote save failed', e); }
+        const votes = (await api('votes?select=*')) || [];
+        this.data = { channels, votes };
+        this.online = true;
+        saveCache(this.data);
+      } catch (e) {
+        console.warn('اتصال به آریانت ناموفق بود؛ استفاده از حافظه محلی:', e);
+        const local = loadCache();
+        this.data = local || {
+          channels: cfg.SEED_CHANNELS.map((c, i) => ({
+            id: i + 1,
+            ...c,
+            created_at: new Date().toISOString(),
+          })),
+          votes: [],
+        };
+        this.online = false;
+        saveCache(this.data);
       }
+      return this.data;
     },
 
     hasVotedToday(channelId) {
       const d = todayKey();
-      return this.data.votes.some(v =>
-        v.userId === this.userId && v.channelId === channelId && v.date === d
+      return this.data.votes.some(
+        v =>
+          String(v.user_id) === this.userId &&
+          String(v.channel_id) === String(channelId) &&
+          v.date === d
       );
     },
 
     usedVotesToday() {
       const d = todayKey();
-      return this.data.votes.filter(v => v.userId === this.userId && v.date === d).length;
+      return this.data.votes.filter(v => String(v.user_id) === this.userId && v.date === d).length;
     },
 
     remainingVotes() {
@@ -95,38 +142,81 @@
     },
 
     async castVote(channelId) {
-      // قبل از رأی، تازه‌سازی برای کاهش خطای هم‌زمانی
-      if (this.remote) {
-        try { await this.load(); } catch {}
-      }
+      await this.load();
       if (this.hasVotedToday(channelId)) return { ok: false, reason: 'already' };
       if (this.remainingVotes() <= 0) return { ok: false, reason: 'no-votes' };
 
-      const vote = {
-        userId: this.userId,
-        channelId,
-        date: todayKey(),
-        ts: Date.now(),
-      };
-      this.data.votes.push(vote);
-      const ch = this.data.channels.find(c => c.id === channelId);
-      if (ch) ch.votes = (ch.votes || 0) + 1;
+      const ch = this.data.channels.find(c => String(c.id) === String(channelId));
+      const nextVotes = (ch?.votes || 0) + 1;
 
-      await this.save();
+      try {
+        await api('votes', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            channel_id: Number(channelId),
+            user_id: this.userId,
+            date: todayKey(),
+          }),
+        });
+
+        await api(`channels?id=eq.${encodeURIComponent(channelId)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ votes: nextVotes }),
+        });
+      } catch (e) {
+        console.warn('ثبت آنلاین رأی ناموفق بود؛ ذخیره محلی:', e);
+      }
+
+      this.data.votes.push({
+        channel_id: Number(channelId),
+        user_id: this.userId,
+        date: todayKey(),
+        created_at: new Date().toISOString(),
+      });
+      if (ch) ch.votes = nextVotes;
+
+      saveCache(this.data);
       return { ok: true };
     },
 
     async registerChannel(channel) {
-      if (this.remote) { try { await this.load(); } catch {} }
-      const newCh = {
-        id: 'ch_' + Math.random().toString(36).slice(2, 8),
-        ...channel,
+      await this.load();
+      const payload = {
+        name: channel.name,
+        category: channel.category,
+        description: channel.description || channel.desc || '',
+        link: channel.link,
+        avatar_char: channel.avatar_char || channel.avatarChar || channel.name.slice(0, 1),
         status: 'pending',
         votes: 0,
-        createdAt: new Date().toISOString(),
       };
+
+      let newCh = null;
+      try {
+        const res = await api('channels', {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(payload),
+        });
+        newCh = Array.isArray(res) ? res[0] : res;
+      } catch (e) {
+        console.warn('ثبت آنلاین کانال ناموفق بود:', e);
+      }
+
+      if (!newCh) {
+        newCh = { id: Date.now(), ...payload, created_at: new Date().toISOString() };
+      }
+
       this.data.channels.push(newCh);
-      await this.save();
+      saveCache(this.data);
+
+      // اطلاع‌رسانی اختیاری به ایتا (اگر در config فعال شده باشد)
+      notifyEitaa(
+        `📢 کانال جدید در ویترین ثبت شد:\n${payload.name}\nدسته: ${payload.category}\n${payload.description}\n${payload.link}`
+      );
+
       return newCh;
     },
 
@@ -139,8 +229,9 @@
 
       const counts = {};
       this.data.votes.forEach(v => {
-        if (new Date(v.ts) >= cutoff) {
-          counts[v.channelId] = (counts[v.channelId] || 0) + 1;
+        const t = new Date(v.created_at || v.ts || Date.now());
+        if (t >= cutoff) {
+          counts[v.channel_id] = (counts[v.channel_id] || 0) + 1;
         }
       });
 
@@ -155,6 +246,8 @@
       const r = this.getRankings('day');
       return r[0] || null;
     },
+
+    notifyEitaa,
   };
 
   window.Store = Store;

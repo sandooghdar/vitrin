@@ -1,223 +1,237 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>ثبت کانال | ویترین</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="style.css">
-<style>
-.form-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 16px;
-  box-shadow: var(--shadow-sm); margin-top: 12px;
-}
-.field { margin-bottom: 14px; }
-.field label {
-  display: block; font-size: 0.8125rem; font-weight: 600;
-  color: var(--text-2); margin-bottom: 6px;
-}
-.field input, .field select, .field textarea {
-  width: 100%; background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 10px 12px; font-family: inherit; font-size: 0.875rem;
-  color: var(--text); outline: none; transition: border-color .15s;
-}
-.field textarea { resize: vertical; min-height: 84px; line-height: 1.7; }
-.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--text); }
-.field.invalid input, .field.invalid select, .field.invalid textarea { border-color: var(--err); }
-.field .err {
-  display: none; font-size: 0.6875rem; color: var(--err); margin-top: 4px;
-}
-.field.invalid .err { display: block; }
-.counter {
-  font-size: 0.6875rem; color: var(--muted); text-align: left; margin-top: 4px;
-}
-.counter.over { color: var(--err); }
-.avatar-preview {
-  width: 44px; height: 44px; border-radius: var(--radius);
-  display: grid; place-items: center; color: #fff;
-  font-weight: 700; font-size: 1.0625rem; margin-top: 8px;
-}
-.btn--submit {
-  width: 100%; height: 46px; background: var(--text); color: var(--surface);
-  border: none; border-radius: var(--radius);
-  font-size: 0.9375rem; font-weight: 700; font-family: inherit;
-  transition: opacity .15s, transform .1s;
-}
-.btn--submit:active { transform: scale(0.98); }
-.btn--submit:disabled { opacity: .5; }
-.success-box {
-  display: none; text-align: center; padding: 28px 16px;
-}
-.success-box.show { display: block; }
-.success-box .check {
-  width: 56px; height: 56px; margin: 0 auto 12px;
-  background: var(--ok); border-radius: var(--radius);
-  display: grid; place-items: center; color: #fff;
-  animation: pop .4s cubic-bezier(.34,1.56,.64,1);
-}
-.success-box .check svg { width: 28px; height: 28px; }
-@keyframes pop {
-  0% { transform: scale(0); }
-  100% { transform: scale(1); }
-}
-.success-box h2 { font-size: 1.0625rem; margin: 0 0 6px; }
-.success-box p { font-size: 0.8125rem; color: var(--text-2); margin: 0 0 16px; }
-.back-link {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 0.8125rem; font-weight: 600; color: var(--text-2);
-}
-.back-link svg { width: 15px; height: 15px; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ثبت کانال — ویترین</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .form-wrap { padding: 16px 0 24px; }
+    .form-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 4px; }
+    .form-sub { font-size: 0.8125rem; color: var(--muted); margin: 0 0 20px; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block; font-size: 0.8125rem; font-weight: 600;
+      margin-bottom: 5px; color: var(--text-2);
+    }
+    .field input, .field select, .field textarea {
+      width: 100%; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 12px; font-family: inherit; font-size: 0.875rem;
+      color: var(--text); outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .field input, .field select { height: 42px; }
+    .field textarea { min-height: 90px; resize: vertical; line-height: 1.7; }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--text); box-shadow: 0 0 0 2px rgba(26,29,35,0.06);
+    }
+    .field .hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .field .err { font-size: 0.75rem; color: var(--err); margin-top: 4px; display: none; }
+    .field.invalid input, .field.invalid select, .field.invalid textarea { border-color: var(--err); }
+    .field.invalid .err { display: block; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .submit-btn {
+      width: 100%; height: 46px;
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #fff; font-weight: 700; font-size: 0.9375rem;
+      border: none; border-radius: var(--radius);
+      transition: opacity .15s, transform .1s;
+    }
+    .submit-btn:hover { opacity: 0.95; }
+    .submit-btn:active { transform: scale(0.98); }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.8125rem; color: var(--muted); margin-bottom: 12px;
+    }
+    .back-link:hover { color: var(--text); }
+    .success-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px; text-align: center;
+      display: none;
+    }
+    .success-box.show { display: block; }
+    .success-box svg { width: 48px; height: 48px; color: var(--ok); margin-bottom: 8px; }
+    .success-box h3 { margin: 0 0 6px; font-size: 1rem; }
+    .success-box p { margin: 0 0 14px; font-size: 0.875rem; color: var(--muted); }
+    .success-box a {
+      display: inline-block; padding: 8px 16px;
+      background: var(--text); color: var(--surface);
+      border-radius: var(--radius); font-size: 0.875rem; font-weight: 600;
+    }
+  </style>
 </head>
 <body>
-
-<header class="app-header">
-  <div class="container">
-    <div class="header-row">
-      <h1 class="app-title">ثبت کانال</h1>
-      <a class="back-link" href="index.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-        بازگشت
-      </a>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">ویترین <small>ثبت کانال</small></h1>
+      </div>
     </div>
-  </div>
-</header>
+  </header>
 
-<main class="container">
-  <div class="form-card" id="formCard">
-    <form id="regForm" novalidate>
-      <div class="field" id="f-name">
-        <label for="name">نام کانال</label>
-        <input type="text" id="name" maxlength="40" placeholder="مثلاً: فروشگاه نمونه">
-        <div class="err">نام باید بین ۲ تا ۴۰ حرف باشد</div>
-      </div>
+  <main class="container form-wrap" id="formWrap">
+    <a class="back-link" href="index.html">← بازگشت به ویترین</a>
 
-      <div class="field" id="f-category">
-        <label for="category">دسته‌بندی</label>
-        <select id="category">
-          <option value="">انتخاب کنید…</option>
-          <option value="shopping">فروشگاهی</option>
-          <option value="service">خدمات</option>
-          <option value="education">آموزشی</option>
-          <option value="entertainment">سرگرمی</option>
-          <option value="news">خبری</option>
-        </select>
-        <div class="err">یک دسته انتخاب کنید</div>
-      </div>
+    <div id="formSection">
+      <h2 class="form-title">کانالت رو معرفی کن</h2>
+      <p class="form-sub">رایگان است. پس از بررسی، کانالت در ویترین قرار می‌گیرد.</p>
 
-      <div class="field" id="f-link">
-        <label for="link">لینک کانال در ایتا</label>
-        <input type="url" id="link" dir="ltr" placeholder="https://eitaa.com/yourchannel">
-        <div class="err">لینک معتبر ایتا وارد کنید (eitaa.com)</div>
-      </div>
+      <form id="regForm" novalidate>
+        <div class="field" id="f-name">
+          <label for="name">نام کانال</label>
+          <input type="text" id="name" maxlength="40" placeholder="مثال: فروشگاه کتاب‌های نایاب" required>
+          <div class="err">نام کانال را درست وارد کن (۲ تا ۴۰ حرف).</div>
+        </div>
 
-      <div class="field" id="f-desc">
-        <label for="desc">توضیح کوتاه</label>
-        <textarea id="desc" maxlength="200" placeholder="کانال شما چه می‌کند؟ چرا کسی دنبالش می‌رود؟"></textarea>
-        <div class="counter"><span id="descCount">۰</span> / ۲۰۰</div>
-        <div class="err">توضیح باید بین ۲۰ تا ۲۰۰ حرف باشد</div>
-      </div>
+        <div class="row-2">
+          <div class="field" id="f-category">
+            <label for="category">دسته</label>
+            <select id="category" required>
+              <option value="">انتخاب کن...</option>
+            </select>
+            <div class="err">دسته را انتخاب کن.</div>
+          </div>
+          <div class="field" id="f-avatar_char">
+            <label for="avatar_char">حرف آواتار</label>
+            <input type="text" id="avatar_char" maxlength="2" placeholder="مثلاً: ک">
+            <div class="hint">اگر لوگو نداری، یک حرف</div>
+          </div>
+        </div>
 
-      <div class="field">
-        <label>پیش‌نمایش آواتار</label>
-        <div class="avatar-preview" id="avatarPreview" style="background:#6B7280;">؟</div>
-      </div>
+        <div class="field" id="f-link">
+          <label for="link">لینک کانال</label>
+          <input type="url" id="link" placeholder="https://eitaa.com/yourchannel" required>
+          <div class="err">لینک معتبر وارد کن (با https://).</div>
+        </div>
 
-      <button type="submit" class="btn--submit" id="submitBtn">ثبت در ویترین</button>
-    </form>
+        <div class="field" id="f-description">
+          <label for="description">توضیح کوتاه</label>
+          <textarea id="description" maxlength="200" placeholder="در دو خط بگو کانالت چه چیزی ارائه می‌دهد و چرا ارزش دیدن دارد." required></textarea>
+          <div class="hint"><span id="descCount">۰</span> از ۲۰۰ حرف</div>
+          <div class="err">توضیح باید بین ۲۰ تا ۲۰۰ حرف باشد.</div>
+        </div>
+
+        <button type="submit" class="submit-btn" id="submitBtn">ارسال برای بررسی</button>
+      </form>
+    </div>
 
     <div class="success-box" id="successBox">
-      <div class="check">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-      </div>
-      <h2>کانال شما ثبت شد!</h2>
-      <p>پس از تأیید، در ویترین نمایش داده می‌شود. حالا از دوستانتان بخواهید به شما رأی بدهند.</p>
-      <a class="btn btn--view" href="index.html" style="background: var(--text); color: var(--surface);">بازگشت به ویترین</a>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+        <polyline points="22 4 12 14.01 9 11.01"/>
+      </svg>
+      <h3>کانالت ثبت شد 🎉</h3>
+      <p>پس از بررسی، در ویترین نمایش داده می‌شود. می‌توانی به صفحه‌ی ویترین برگردی و کانال‌های دیگر را ببینی.</p>
+      <a href="index.html">بازگشت به ویترین</a>
     </div>
-  </div>
-</main>
+  </main>
 
-<div class="toast" id="toast"></div>
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>ویترین</span></a>
+      <a class="nav-item" href="index.html#search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>کاوش</span></a>
+      <a class="nav-item nav-item--cta" href="register.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></a>
+      <a class="nav-item" href="ranking.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>رتبه‌بندی</span></a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>من</span></a>
+    </div>
+  </nav>
 
-<script src="config.js"></script>
-<script src="data.js"></script>
-<script>
-(function () {
-  const form = document.getElementById('regForm');
-  const toast = document.getElementById('toast');
-  const name = document.getElementById('name');
-  const category = document.getElementById('category');
-  const link = document.getElementById('link');
-  const desc = document.getElementById('desc');
-  const descCount = document.getElementById('descCount');
-  const avatarPreview = document.getElementById('avatarPreview');
-  const submitBtn = document.getElementById('submitBtn');
-  const successBox = document.getElementById('successBox');
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  function fa(n) { return String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]); }
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const FA = '۰۱۲۳۴۵۶۷۸۹';
+    const toFa = n => String(n).replace(/\d/g, d => FA[d]);
 
-  function showToast(msg) {
-    toast.textContent = msg;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 2200);
-  }
+    const form = document.getElementById('regForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const successBox = document.getElementById('successBox');
+    const formSection = document.getElementById('formSection');
+    const description = document.getElementById('description');
+    const descCount = document.getElementById('descCount');
+    const catSelect = document.getElementById('category');
+    const toastEl = document.getElementById('toast');
 
-  function setInvalid(id, bad) {
-    document.getElementById(id).classList.toggle('invalid', bad);
-    return !bad;
-  }
+    Object.entries(window.APP_CONFIG.CATEGORIES).forEach(([k, v]) => {
+      const opt = document.createElement('option');
+      opt.value = k;
+      opt.textContent = v.label;
+      catSelect.appendChild(opt);
+    });
 
-  function validate() {
-    let ok = true;
-    ok = setInvalid('f-name', name.value.trim().length < 2) && ok;
-    ok = setInvalid('f-category', !category.value) && ok;
-    ok = setInvalid('f-link', !/^https:\/\/(www\.)?eitaa\.com\/[A-Za-z0-9_\-.@]+\/?$/.test(link.value.trim())) && ok;
-    ok = setInvalid('f-desc', desc.value.trim().length < 20) && ok;
-    return ok;
-  }
+    description.addEventListener('input', () => {
+      descCount.textContent = toFa(description.value.length);
+    });
 
-  [name, category, link, desc].forEach(el =>
-    el.addEventListener('input', () => el.closest('.field').classList.remove('invalid')));
-
-  desc.addEventListener('input', () => {
-    const n = desc.value.length;
-    descCount.textContent = fa(n);
-    descCount.parentElement.classList.toggle('over', n > 200);
-    const ch = (name.value.trim() || '؟').trim()[0];
-    avatarPreview.textContent = ch;
-    avatarPreview.style.background =
-      (window.APP_CONFIG.CATEGORIES[category.value] || { color: '#6B7280' }).color;
-  });
-  category.addEventListener('change', () => {
-    avatarPreview.style.background =
-      (window.APP_CONFIG.CATEGORIES[category.value] || { color: '#6B7280' }).color;
-  });
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!validate()) { showToast('چند مورد را کامل کنید'); return; }
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'در حال ثبت…';
-    try {
-      await Store.init();
-      await Store.registerChannel({
-        name: name.value.trim(),
-        category: category.value,
-        desc: desc.value.trim(),
-        link: link.value.trim(),
-        avatarChar: (name.value.trim() || '؟').trim()[0],
-      });
-      form.style.display = 'none';
-      successBox.classList.add('show');
-    } catch (err) {
-      showToast('خطا در ثبت؛ دوباره تلاش کنید');
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'ثبت در ویترین';
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
     }
-  });
-})();
-</script>
+
+    function markInvalid(id, invalid) {
+      document.getElementById(id).classList.toggle('invalid', invalid);
+    }
+
+    function validate() {
+      let ok = true;
+
+      const name = document.getElementById('name').value.trim();
+      const cat = catSelect.value;
+      const link = document.getElementById('link').value.trim();
+      const d = description.value.trim();
+
+      const nameOk = name.length >= 2 && name.length <= 40;
+      markInvalid('f-name', !nameOk); ok = ok && nameOk;
+
+      const catOk = !!cat;
+      markInvalid('f-category', !catOk); ok = ok && catOk;
+
+      const linkOk = /^https?:\/\/.+/.test(link);
+      markInvalid('f-link', !linkOk); ok = ok && linkOk;
+
+      const descOk = d.length >= 20 && d.length <= 200;
+      markInvalid('f-description', !descOk); ok = ok && descOk;
+
+      return ok ? { name, cat, link, d } : null;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = validate();
+      if (!data) {
+        showToast('چند مورد را درست وارد کن');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'در حال ارسال...';
+
+      try {
+        await Store.init();
+        await Store.registerChannel({
+          name: data.name,
+          category: data.cat,
+          description: data.d,
+          link: data.link,
+          avatar_char: document.getElementById('avatar_char').value.trim() || data.name.slice(0, 1),
+        });
+
+        formSection.style.display = 'none';
+        successBox.classList.add('show');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        console.error(err);
+        showToast('خطا در ارسال. دوباره تلاش کن.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'ارسال برای بررسی';
+      }
+    });
+  </script>
 </body>
 </html>

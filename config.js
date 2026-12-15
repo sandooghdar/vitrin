@@ -1,11 +1,14 @@
 window.APP_CONFIG = {
-  // شناسه‌ی bin که از ExtendsClass گرفتید. اگر خالی باشد، فقط محلی کار می‌کند.
-  STORAGE_BIN_ID: '',
-  API_BASE: 'https://extendsclass.com/api/json-storage/bin',
+  // ===== آریانت (Arianet BaaS) =====
+  API_URL: 'https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1',
+  // کلید کامل Anon Key را از پنل آریانت (بخش API Keys و اتصال) کپی و اینجا قرار بده:
+  ANON_KEY: 'اینجا_ANON_KEY_کامل_را_بگذار',
 
+  // ===== منطق رأی‌گیری =====
   VOTES_PER_DAY: 3,
-  POLL_INTERVAL: 30000, // ۳۰ ثانیه
+  POLL_INTERVAL: 30000,
 
+  // ===== دسته‌بندی‌ها =====
   CATEGORIES: {
     shopping:      { label: 'فروشگاهی', color: '#F97316' },
     service:       { label: 'خدمات',    color: '#3B82F6' },
@@ -14,31 +17,73 @@ window.APP_CONFIG = {
     news:          { label: 'خبری',     color: '#6B7280' },
   },
 
-  // داده‌ی اولیه‌ی نمونه؛ فقط وقتی bin خالی باشد استفاده می‌شود.
+  // ===== ایتا (آماده برای اطلاع‌رسانی خودکار در فاز بعد) =====
+  EITAA: {
+    ENABLED: false,
+    // توکن دریافتی از eitaayar.ir یا واسط دلخواه:
+    TOKEN: '',
+    // شناسه کانال یا گروه مقصد (مثلاً eitaa_faq یا chat_id عددی):
+    CHAT_ID: '',
+    // آدرس واسط/پروکسی برای جلوگیری از افشای توکن در فرانت‌اند یا خطای CORS:
+    PROXY_URL: '',
+  },
+
+  // ===== داده اولیه (Seed) برای وقتی جدول channels خالی است =====
+  // توجه: طبق ساختار واقعی آریانت، id و created_at را نمی‌فرستیم (خود دیتابیس می‌سازد)
   SEED_CHANNELS: [
-    { id: 'c1', name: 'فروشگاه دیجی‌کالا', category: 'shopping',
-      desc: 'لوازم دیجیتال اصل با گارانتی، ارسال سریع به سراسر کشور، پشتیبانی ۷ روز هفته.',
-      link: 'https://eitaa.com/', avatarChar: 'ف', status: 'verified', votes: 48,
-      createdAt: '2026-12-10T10:00:00Z' },
-    { id: 'c2', name: 'آکادمی برنامه‌نویسی', category: 'education',
-      desc: 'آموزش پایتون، جاوااسکریپت و طراحی سایت از صفر تا پروژه واقعی، با پشتیبانی رایگان.',
-      link: 'https://eitaa.com/', avatarChar: 'آ', status: 'verified', votes: 32,
-      createdAt: '2026-12-09T10:00:00Z' },
-    { id: 'c3', name: 'خدمات فنی محلی', category: 'service',
-      desc: 'تعمیر لوازم خانگی با ۱۰ سال سابقه، گارانتی ۶ ماهه و پشتیبانی ۲۴ ساعته در منطقه شما.',
-      link: 'https://eitaa.com/', avatarChar: 'خ', status: 'pending', votes: 21,
-      createdAt: '2026-12-08T10:00:00Z' },
-    { id: 'c4', name: 'کانال طنز و سرگرمی', category: 'entertainment',
-      desc: 'کلیپ‌ها و جوک‌های روز، بدون تبلیغات، هر شب ساعت ۹ منتشر می‌شود.',
-      link: 'https://eitaa.com/', avatarChar: 'س', status: 'verified', votes: 56,
-      createdAt: '2026-12-07T10:00:00Z' },
-    { id: 'c5', name: 'اخبار محلی', category: 'news',
-      desc: 'آخرین رویدادهای شهر شما، هر روز صبح ساعت ۸ به‌روزرسانی می‌شود.',
-      link: 'https://eitaa.com/', avatarChar: 'خ', status: 'pending', votes: 12,
-      createdAt: '2026-12-06T10:00:00Z' },
-    { id: 'c6', name: 'صنایع دستی بومی', category: 'shopping',
-      desc: 'محصولات دست‌ساز اصیل از هنرمندان محلی، با ارسال رایگان به سراسر کشور.',
-      link: 'https://eitaa.com/', avatarChar: 'ص', status: 'pending', votes: 3,
-      createdAt: '2026-12-14T10:00:00Z' },
+    {
+      name: 'فروشگاه دیجی‌کالا',
+      category: 'shopping',
+      description: 'لوازم دیجیتال اصل با گارانتی، ارسال سریع به سراسر کشور، پشتیبانی ۷ روز هفته.',
+      link: 'https://eitaa.com/',
+      avatar_char: 'ف',
+      status: 'verified',
+      votes: 48,
+    },
+    {
+      name: 'آکادمی برنامه‌نویسی',
+      category: 'education',
+      description: 'آموزش پایتون، جاوااسکریپت و طراحی سایت از صفر تا پروژه واقعی، با پشتیبانی رایگان.',
+      link: 'https://eitaa.com/',
+      avatar_char: 'آ',
+      status: 'verified',
+      votes: 32,
+    },
+    {
+      name: 'خدمات فنی محلی',
+      category: 'service',
+      description: 'تعمیر لوازم خانگی با ۱۰ سال سابقه، گارانتی ۶ ماهه و پشتیبانی ۲۴ ساعته در منطقه شما.',
+      link: 'https://eitaa.com/',
+      avatar_char: 'خ',
+      status: 'pending',
+      votes: 21,
+    },
+    {
+      name: 'کانال طنز و سرگرمی',
+      category: 'entertainment',
+      description: 'کلیپ‌ها و جوک‌های روز، بدون تبلیغات، هر شب ساعت ۹ منتشر می‌شود.',
+      link: 'https://eitaa.com/',
+      avatar_char: 'س',
+      status: 'verified',
+      votes: 56,
+    },
+    {
+      name: 'اخبار محلی',
+      category: 'news',
+      description: 'آخرین رویدادهای شهر شما، هر روز صبح ساعت ۸ به‌روزرسانی می‌شود.',
+      link: 'https://eitaa.com/',
+      avatar_char: 'خ',
+      status: 'pending',
+      votes: 12,
+    },
+    {
+      name: 'صنایع دستی بومی',
+      category: 'shopping',
+      description: 'محصولات دست‌ساز اصیل از هنرمندان محلی، با ارسال رایگان به سراسر کشور.',
+      link: 'https://eitaa.com/',
+      avatar_char: 'ص',
+      status: 'pending',
+      votes: 3,
+    },
   ],
 };
