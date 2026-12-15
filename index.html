@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ویترین | معرفی کانال‌های ایتا</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+<link rel="stylesheet" href="style.css">
+<style>
+/* ===== انیمیشن تاس ===== */
+.dice-wrap { position: relative; }
+.btn--dice {
+  width: 38px; height: 38px; border: 1px solid var(--border);
+  background: linear-gradient(135deg, #F97316, #8B5CF6, #3B82F6);
+  background-size: 300% 300%;
+  border-radius: var(--radius); display: grid; place-items: center;
+  color: #fff; padding: 0;
+}
+.btn--dice svg { width: 20px; height: 20px; }
+.btn--dice.rolling {
+  animation: gradientShift 1.2s linear infinite, diceRoll .7s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes diceRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(90deg) scale(1.12); }
+  50% { transform: rotate(180deg) scale(1); }
+  75% { transform: rotate(270deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.pulse-ring {
+  position: absolute; inset: -2px; border-radius: var(--radius);
+  border: 2px solid #F97316; opacity: 0; pointer-events: none;
+}
+.pulse-ring.on { animation: pulseRing .8s ease-out infinite; }
+@keyframes pulseRing {
+  0% { transform: scale(1); opacity: .7; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+/* فلیکر و فرود کارت‌ها */
+.card--scan { animation: cardFlicker .28s linear infinite; }
+@keyframes cardFlicker {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .55; transform: scale(.985); }
+}
+.card--land { animation: cardLand .5s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes cardLand {
+  0% { transform: scale(.92); box-shadow: 0 0 0 3px var(--cat-color, #F97316); }
+  100% { transform: scale(1); box-shadow: var(--shadow-md); }
+}
+.shine {
+  position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%);
+  background-size: 250% 100%; background-position: 120% 0;
+  animation: shineSweep .9s ease-out both;
+}
+@keyframes shineSweep {
+  0% { background-position: 120% 0; }
+  100% { background-position: -60% 0; }
+}
+.sparkle {
+  position: absolute; width: 8px; height: 8px; z-index: 4; pointer-events: none;
+  background: currentColor;
+  clip-path: polygon(50% 0, 61% 35%, 100% 50%, 61% 65%, 50% 100%, 39% 65%, 0 50%, 39% 35%);
+  animation: sparkleOut .7s ease-out both;
+}
+@keyframes sparkleOut {
+  0% { transform: translate(0,0) scale(0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; }
+}
+</style>
+</head>
+<body class="not-ready">
+
+<header class="app-header">
+  <div class="container">
+    <div class="header-row">
+      <h1 class="app-title">ویترین<small>کانال‌های برگزیدهٔ ایتا</small></h1>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <div class="dice-wrap">
+          <span class="pulse-ring" id="pulseRing"></span>
+          <button class="btn--dice" id="diceBtn" aria-label="کانال تصادفی" title="تاسِ شانس">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </div>
+        <span class="chip" id="votePill" title="رأی‌های امروز">۳ رأی</span>
+      </div>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="search" id="searchInput" placeholder="جستجوی نام یا توضیح کانال…" autocomplete="off">
+    </div>
+    <div class="filters" id="filters">
+      <button class="chip active" data-filter="all">همه</button>
+      <button class="chip" data-filter="new">تازه‌ها</button>
+      <button class="chip" data-filter="shopping">فروشگاهی</button>
+      <button class="chip" data-filter="service">خدمات</button>
+      <button class="chip" data-filter="education">آموزشی</button>
+      <button class="chip" data-filter="entertainment">سرگرمی</button>
+      <button class="chip" data-filter="news">خبری</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="grid" id="grid" style="display:grid; grid-template-columns:1fr; gap:10px; padding-block:12px;"></div>
+</main>
+
+<nav class="bottom-nav">
+  <div class="nav-inner">
+    <button class="nav-item active" aria-label="ویترین">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg>
+      <span>ویترین</span>
+    </button>
+    <button class="nav-item" onclick="location.href='ranking.html'" aria-label="رتبه‌بندی">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M6 3h12v6a6 6 0 0 1-12 0z"/><path d="M6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3"/></svg>
+      <span>رتبه‌ها</span>
+    </button>
+    <button class="nav-item nav-item--cta" onclick="location.href='register.html'" aria-label="ثبت کانال">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span>ثبت</span>
+    </button>
+    <button class="nav-item" aria-label="درباره">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+      <span>درباره</span>
+    </button>
+    <button class="nav-item" aria-label="من">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+      <span>من</span>
+    </button>
+  </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  const grid = document.getElementById('grid');
+  const toast = document.getElementById('toast');
+  let channels = [];
+  let filter = 'all';
+  let query = '';
+  let rolling = false;
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function injectSkeletons() {
+    grid.innerHTML = Array.from({length: 4}, () => `
+      <div class="card card--skeleton">
+        <div class="sk-head">
+          <div class="sk sk--avatar"></div>
+          <div><div class="sk sk--line"></div><div class="sk sk--desc"></div></div>
+        </div>
+        <div class="sk sk--desc"></div>
+        <div class="sk sk--desc2"></div>
+        <div class="sk-row"><div class="sk sk--btn"></div><div class="sk sk--btn"></div></div>
+      </div>`).join('');
+  }
+
+  function cardHTML(ch) {
+    const cat = window.APP_CONFIG.CATEGORIES[ch.category] || { label: ch.category };
+    const voted = Store.hasVotedToday(ch.id);
+    const winner = Store.topToday() && Store.topToday().id === ch.id;
+    const initial = esc(ch.avatarChar || (ch.name || '?').trim()[0]);
+    return `
+    <article class="card card--real" data-cat="${esc(ch.category)}" data-id="${esc(ch.id)}">
+      ${winner ? `<span class="winner-badge" title="برندهٔ امروز">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14v4a7 7 0 0 1-14 0zM4 5H2v2a4 4 0 0 0 4 4M20 5h2v2a4 4 0 0 1-4 4M9 14h6l-.5 4h-5z"/></svg>
+      </span>` : ''}
+      <div class="card__head">
+        <div class="card__avatar">${initial}</div>
+        <div class="card__id">
+          <div class="card__name-row">
+            <h3 class="card__name">${esc(ch.name)}</h3>
+            <span class="status status--${esc(ch.status || 'pending')}"
+              title="${ch.status === 'verified' ? 'تأییدشده' : 'در انتظار تأیید'}"></span>
+          </div>
+          <span class="card__cat">${esc(cat.label)}</span>
+        </div>
+      </div>
+      <p class="card__desc">${esc(ch.desc)}</p>
+      <div class="card__foot">
+        <button class="btn btn--vote ${voted ? 'voted' : ''}" data-vote="${esc(ch.id)}" aria-label="رأی">
+          ${voted
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/></svg>'}
+          ${ch.votes || 0}
+        </button>
+        <a class="btn btn--view" href="${esc(ch.link)}" target="_blank" rel="noopener">
+          مشاهده
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+        </a>
+        <a class="app-badge" href="${esc(ch.link)}" target="_blank" rel="noopener" title="باز کردن در ایتا" aria-label="ایتا">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>
+        </a>
+      </div>
+    </article>`;
+  }
+
+  function matches(ch) {
+    if (filter === 'new') {
+      const age = (Date.now() - new Date(ch.createdAt).getTime()) / 86400000;
+      if (age > 7) return false;
+    } else if (filter !== 'all' && ch.category !== filter) {
+      return false;
+    }
+    if (query) {
+      const q = query.toLowerCase();
+      const hay = ((ch.name || '') + ' ' + (ch.desc || '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }
+
+  function renderCards() {
+    const list = channels.filter(matches);
+    if (!list.length) {
+      grid.innerHTML = `<div class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <div>چیزی پیدا نشد</div>
+      </div>`;
+      return;
+    }
+    grid.innerHTML = list.map(cardHTML).join('');
+  }
+
+  function updateVotePill() {
+    const n = Store.remainingVotes();
+    const pill = document.getElementById('votePill');
+    pill.textContent = n > 0 ? `${n} رأی` : 'رأی‌ها تمام شد';
+    if (n === 0) pill.style.opacity = '.55';
+  }
+
+  grid.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-vote]');
+    if (!btn) return;
+    const id = btn.dataset.vote;
+    const res = await Store.castVote(id);
+    if (res.ok) {
+      const ch = channels.find(c => c.id === id);
+      if (ch) ch.votes = (ch.votes || 0) + 1;
+      renderCards();
+      updateVotePill();
+      showToast('رأی شما ثبت شد ✓');
+    } else if (res.reason === 'already') {
+      showToast('امروز به این کانال رأی داده‌اید');
+    } else if (res.reason === 'no-votes') {
+      showToast('رأی‌های امروزتان تمام شد؛ فردا دوباره!');
+    } else {
+      showToast('خطا در ثبت رأی؛ دوباره تلاش کنید');
+    }
+  });
+
+  document.getElementById('searchInput').addEventListener('input', (e) => {
+    query = e.target.value.trim();
+    renderCards();
+  });
+
+  document.getElementById('filters').addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    document.querySelectorAll('#filters .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    filter = chip.dataset.filter;
+    renderCards();
+  });
+
+  /* ===== تاسِ شانس ===== */
+  const diceBtn = document.getElementById('diceBtn');
+  const pulseRing = document.getElementById('pulseRing');
+
+  function flick(el, color) {
+    el.classList.add('card--scan');
+  }
+  function unflickAll() {
+    grid.querySelectorAll('.card').forEach(c => c.classList.remove('card--scan'));
+  }
+  function burstSparkles(card) {
+    const color = getComputedStyle(card).getPropertyValue('--cat-color') || '#F97316';
+    for (let i = 0; i < 8; i++) {
+      const s = document.createElement('span');
+      s.className = 'sparkle';
+      const angle = (Math.PI * 2 / 8) * i + Math.random() * .5;
+      const dist = 34 + Math.random() * 22;
+      s.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+      s.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+      s.style.color = color;
+      s.style.left = '50%';
+      s.style.top = '40%';
+      card.appendChild(s);
+      setTimeout(() => s.remove(), 800);
+    }
+  }
+
+  async function rollDice() {
+    if (rolling) return;
+    const pool = channels.filter(matches);
+    if (pool.length < 2) { showToast('برای تاس، چند کانال بیشتر لازم است'); return; }
+    rolling = true;
+    diceBtn.classList.add('rolling');
+    pulseRing.classList.add('on');
+
+    // فاز ۱: اسکن سریع
+    let cards = grid.querySelectorAll('.card');
+    let idx = 0;
+    for (let i = 0; i < 9; i++) {
+      cards = grid.querySelectorAll('.card');
+      cards.forEach(c => c.classList.remove('card--scan'));
+      const el = cards[idx % cards.length];
+      if (el) el.classList.add('card--scan');
+      idx++;
+      await new Promise(r => setTimeout(r, 70));
+    }
+    // فاز ۲: کند شدن
+    const slow = [140, 200, 280, 380];
+    for (const ms of slow) {
+      cards.forEach(c => c.classList.remove('card--scan'));
+      const el = cards[idx % cards.length];
+      if (el) el.classList.add('card--scan');
+      idx++;
+      await new Promise(r => setTimeout(r, ms));
+    }
+    // فاز ۳: برنده
+    unflickAll();
+    const winner = pool[Math.floor(Math.random() * pool.length)];
+    const winCard = grid.querySelector(`.card[data-id="${winner.id}"]`);
+    if (winCard) {
+      winCard.classList.add('card--land');
+      const shine = document.createElement('span');
+      shine.className = 'shine';
+      winCard.appendChild(shine);
+      setTimeout(() => shine.remove(), 1000);
+      burstSparkles(winCard);
+      winCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => winCard.classList.remove('card--land'), 600);
+    }
+    diceBtn.classList.remove('rolling');
+    pulseRing.classList.remove('on');
+    rolling = false;
+    showToast('شانست به این کانال خورد! 🎲');
+  }
+  diceBtn.addEventListener('click', rollDice);
+
+  /* ===== شروع ===== */
+  async function boot() {
+    injectSkeletons();
+    await Store.init();
+    if (!Store.data.channels.length) {
+      Store.data.channels = window.APP_CONFIG.SEED_CHANNELS.slice();
+      await Store.save();
+    }
+    channels = Store.data.channels;
+    document.body.classList.add('ready');
+    renderCards();
+    updateVotePill();
+    setInterval(async () => {
+      if (!Store.remote) return;
+      await Store.load();
+      channels = Store.data.channels;
+      renderCards();
+    }, window.APP_CONFIG.POLL_INTERVAL);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
