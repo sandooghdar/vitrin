@@ -1,0 +1,36 @@
+name: ارسال روزانه برنده ویترین به ایتا
+
+on:
+  schedule:
+    # هر شب ساعت ۲۰:۰۰ جهانی = ۲۳:۳۰ به وقت تهران
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+jobs:
+  broadcast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: دریافت کدهای مخزن
+        uses: actions/checkout@v4
+
+      - name: راه‌اندازی پایتون
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: نصب کتابخانه‌ها
+        run: |
+          pip install eitaa requests pillow arabic-reshaper python-bidi
+
+      - name: دانلود فونت فارسی وزیرمتن
+        run: |
+          curl -L -o Vazirmatn-Bold.ttf "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Bold.ttf"
+          curl -L -o Vazirmatn-Regular.ttf "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Regular.ttf"
+
+      - name: اجرای اسکریپت ارسال
+        env:
+          EITAA_TOKEN: ${{ secrets.EITAA_TOKEN }}
+          EITAA_CHAT_ID: ${{ secrets.EITAA_CHAT_ID }}
+          ARIANET_URL: ${{ secrets.ARIANET_URL }}
+          ARIANET_ANON_KEY: ${{ secrets.ARIANET_ANON_KEY }}
+        run: python eitaa_broadcast.py
