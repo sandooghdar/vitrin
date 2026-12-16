@@ -36,6 +36,13 @@ WEB_HEADERS = {
     "Accept-Language": "fa,en;q=0.9",
 }
 
+# خزنده‌های جستجو در اسنیپت‌ها بازدید واقعی را می‌بینند؛ ایتا ممکن است عدد واقعی
+# را فقط به ربات‌ها بدهد. این هدر اول امتحان می‌شود.
+GOOGLEBOT_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Accept-Language": "fa,en;q=0.9",
+}
+
 # ارقام فارسی و عربی + ممیز فارسی
 FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫،", "01234567890123456789..")
 
@@ -156,43 +163,59 @@ def debug_html_snippet(html: str):
     print(f"   [دیباگ HTML]: {snippet[:600]}", flush=True)
 
 
-def scrape_views_from_web(username: str):
-    """خواندن مستقیم صفحهٔ وب کانال ایتا برای استخراج بازدید واقعی هر پست"""
-    url = f"https://eitaa.com/{username}"
-    print(f"   🌐 دریافت صفحه وب کانال: {url}", flush=True)
-    res = request_with_retry("GET", url, headers=WEB_HEADERS, timeout=(10, 30))
-    html = res.text
-
-    views_found = []
-
+def extract_views(html: str):
+    """استخراج بازدیدها از HTML صفحه با سه الگو، به ترتیب اولویت"""
     # الگوی ۱: عنصر بازدید به سبک tgme (پیش‌نمایش وب ایتا از تلگرام الگو گرفته)
     raw = re.findall(r'tgme_widget_message_views[^>]*>\s*([^<]+?)\s*<', html)
     if raw:
         print(f"   [دیباگ] مقادیر خام عنصر views: {raw[:10]}", flush=True)
-        views_found = [v for v in (to_int(x) for x in raw) if v is not None]
+        return [v for v in (to_int(x) for x in raw) if v is not None]
 
     # الگوی ۲: متن «N مشاهده» یا «N بازدید» در خود صفحه
-    if not views_found:
-        raw = re.findall(
-            r'([0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?\s*(?:هزار|میلیون|[KkMm])?)\s*(?:مشاهده|بازدید|view)',
-            html,
-        )
-        if raw:
-            print(f"   [دیباگ] مقادیر خام الگوی متنی: {raw[:10]}", flush=True)
-            views_found = [v for v in (to_int(x) for x in raw) if v is not None]
+    raw = re.findall(
+        r'([0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?\s*(?:هزار|میلیون|[KkMm])?)\s*(?:مشاهده|بازدید|view)',
+        html,
+    )
+    if raw:
+        print(f"   [دیباگ] مقادیر خام الگوی متنی: {raw[:10]}", flush=True)
+        return [v for v in (to_int(x) for x in raw) if v is not None]
 
     # الگوی ۳: ویژگی data-view یا data-views
-    if not views_found:
-        raw = re.findall(r'data-views?="([^"]+)"', html)
-        if raw:
-            views_found = [v for v in (to_int(x) for x in raw) if v is not None]
+    raw = re.findall(r'data-views?="([^"]+)"', html)
+    if raw:
+        print(f"   [دیباگ] مقادیر خام data-views: {raw[:10]}", flush=True)
+        return [v for v in (to_int(x) for x in raw) if v is not None]
 
-    print(f"   🔎 بازدیدهای استخراج‌شده از HTML: {views_found[:10]}", flush=True)
+    return []
 
-    if not views_found:
-        debug_html_snippet(html)
 
-    return views_found
+def scrape_views_from_web(username: str):
+    """خواندن مستقیم صفحهٔ وب کانال ایتا برای استخراج بازدید واقعی هر پست.
+    اول با User-Agent گوگل‌بات، بعد با مرورگر موبایل امتحان می‌شود."""
+    url = f"https://eitaa.com/{username}"
+    best = []
+    last_html = ""
+
+    for label, headers in (("گوگل‌بات", GOOGLEBOT_HEADERS), ("مرورگر موبایل", WEB_HEADERS)):
+        try:
+            print(f"   🌐 دریافت صفحه وب کانال ({label}): {url}", flush=True)
+            res = request_with_retry("GET", url, headers=headers, timeout=(10, 30))
+        except Exception as e:
+            print(f"   ⚠ خطا در دریافت HTML با {label}: {e}", flush=True)
+            continue
+        html = res.text
+        last_html = html
+        views = extract_views(html)
+        print(f"   🔎 [{label}] بازدیدهای استخراج‌شده: {views[:10]}", flush=True)
+        if any(v > 1 for v in views):
+            return views
+        if len(views) > len(best):
+            best = views
+
+    # هیچ‌کدام عدد واقعی نداد: تکه‌ای از HTML را چاپ کن تا ساختار واقعی دیده شود
+    if last_html:
+        debug_html_snippet(last_html)
+    return best
 
 
 def main():
