@@ -1,0 +1,36 @@
+name: فراخوانی نبض زنده در آریانت
+
+# تابع eitaa-pulse داخل آریانت (iran-1) را هر ۶ ساعت صدا می‌زند تا بازدید واقعی
+# از داخل ایران خوانده و در جدول channels ثبت شود.
+# Secrets لازم در گیت‌هاب (بخش Settings → Secrets and variables → Actions):
+#   ARIANT_PULSE_URL   → آدرس کامل فراخوانی تابع (بعد از Deploy از پنل آریانت برمی‌دارید)
+#   ARIANT_PULSE_TOKEN → اگر تابع توکن/کلید فراخوانی دارد (اختیاری)
+
+on:
+  schedule:
+    - cron: "30 */6 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: صدا زدن تابع نبض در آریانت
+        env:
+          PULSE_URL: ${{ secrets.ARIANT_PULSE_URL }}
+          PULSE_TOKEN: ${{ secrets.ARIANT_PULSE_TOKEN }}
+        run: |
+          if [ -z "$PULSE_URL" ]; then
+            echo "ARIANT_PULSE_URL هنوز تنظیم نشده؛ این اجرا رد شد."
+            exit 0
+          fi
+          echo "فراخوانی تابع نبض در آریانت..."
+          if [ -n "$PULSE_TOKEN" ]; then
+            curl -sS --max-time 90 -X POST "$PULSE_URL" \
+              -H "Authorization: Bearer $PULSE_TOKEN" \
+              -H "Content-Type: application/json" -d '{}'
+          else
+            curl -sS --max-time 90 -X POST "$PULSE_URL" \
+              -H "Content-Type: application/json" -d '{}'
+          fi
+          echo ""

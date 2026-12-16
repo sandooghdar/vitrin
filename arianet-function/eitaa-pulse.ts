@@ -1,12 +1,18 @@
-// تابع نبض زنده برای اجرای داخل آریانت (منطقه iran-1)
-// چون سرورهای آریانت داخل ایران هستند، صفحهٔ ایتا بازدید واقعی را نشان می‌دهد
-// و همین تابع می‌تواند views_avg واقعی را در جدول channels بنویسد.
+// تابع نبض زنده ایتا — برای اجرای داخل آریانت (منطقه iran-1)
+// سرورهای آریانت داخل ایران هستند، پس صفحهٔ eitaa.com بازدید واقعی را نشان می‌دهد
+// و همین تابع views_avg واقعی را مستقیم در جدول channels می‌نویسد.
 //
-// استقرار: در پنل آریانت بخش Functions یک تابع جدید بسازید و این کد را بگذارید.
-// متغیرهای محیطی تابع:
-//   ARIANET_REST_URL  → مثل https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1
-//   SERVICE_ROLE_KEY  → کلید service role (فقط سمت سرور، هرگز در فرانت‌اند نیست)
-// زمان‌بندی: با Cron خود آریانت هر ۶ ساعت به این تابع درخواست بزند.
+// ── راهنمای استقرار در پنل آریانت ──
+// ۱) در تنظیمات Functions، کلید «در دسترس گذاشتن Service Key» را روشن کنید؛
+//    با این کار متغیر ARIANET_BAAS_SERVICE_ROLE_KEY خودکار به تابع تزریق می‌شود.
+// ۲) در بخش Secrets یک Secret با نام REST_BASE_URL بسازید و مقدارش را بگذارید:
+//    https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1
+//    (نام نباید با ARIANET_ شروع شود؛ این نام رزرو شده است.)
+// ۳) روی «Function جدید» بزنید و کل این فایل را در کادر کد بچسبانید و Deploy کنید.
+// ۴) یک بار دستی اجرا کنید؛ پاسخ JSON باید برای هر کانال views_avg واقعی نشان دهد.
+// ۵) زمان‌بندی: یا Cron خود آریانت، یا گردش‌کار «فراخوانی نبض زنده در آریانت» در گیت‌هاب.
+//
+// سهمیهٔ رایگان آریانت: ۵۰۰ اجرا در ماه (اجرای هر ۶ ساعت = ۱۲۰ اجرا)، ۶۰ ثانیه و ۱۲۸MB در هر اجرا.
 
 const UA = "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
@@ -42,32 +48,47 @@ function extractUsername(link) {
 }
 
 function extractViews(html) {
-  const views = [];
-  // الگوی ۱: عنصر بازدید (کلاس واقعی ایتا: etme_widget_message_views)
-  let re = /etme(?:_widget)?_message_views[^>]*>\s*([^<]+?)\s*</g;
+  const raw = [];
   let m;
-  while ((m = re.exec(html)) !== null) {
-    const v = toInt(m[1]);
-    if (v !== null) views.push(v);
-  }
-  if (views.length > 0) return views;
+  // الگوی ۱: متن داخل عنصر بازدید (کلاس واقعی ایتا: etme_widget_message_views)
+  let re = /class="[^"]*(?:etme|tgme)_widget_message_views[^"]*"[^>]*>([^<]*)</g;
+  while ((m = re.exec(html)) !== null) raw.push(m[1]);
   // الگوی ۲: متن «N مشاهده» یا «N بازدید»
-  re = /([0-9]+(?:[.,٫][0-9]+)?\s*(?:هزار|میلیون|[KkMm])?)\s*(?:مشاهده|بازدید)/g;
-  while ((m = re.exec(html)) !== null) {
-    const v = toInt(m[1]);
-    if (v !== null) views.push(v);
+  if (raw.length === 0) {
+    re = /([۰-۹0-9]+(?:[.,٫][۰-۹0-9]+)?\s*(?:هزار|میلیون|[KkMm])?)\s*(?:مشاهده|بازدید)/g;
+    while ((m = re.exec(html)) !== null) raw.push(m[1]);
   }
-  return views;
+  // الگوی ۳: ویژگی data-views (فقط وقتی مقدارش عدد ساده باشد)
+  if (raw.length === 0) {
+    re = /data-views="([^"]+)"/g;
+    while ((m = re.exec(html)) !== null) raw.push(m[1]);
+  }
+  const nums = raw.map(toInt).filter((v) => v !== null);
+  console.log(`خام: ${JSON.stringify(raw.slice(0, 10))} → اعداد: ${JSON.stringify(nums.slice(0, 10))}`);
+  return nums;
+}
+
+// اگر بازدید واقعی خوانده نشد، تکه‌ای از HTML واقعی را در لاگ می‌گذاریم
+// تا ساختار دقیق صفحه از داخل ایران دیده شود.
+function debugSnippet(html) {
+  let i = html.indexOf("widget_message_views");
+  if (i === -1) i = html.indexOf("مشاهده");
+  if (i === -1) i = 0;
+  return html.slice(Math.max(0, i - 150), i + 350).replace(/\s+/g, " ");
+}
+
+async function fetchWithTimeout(url, options = {}, ms = 20000) {
+  return fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
 }
 
 Deno.serve(async (req) => {
-  const REST = (Deno.env.get("ARIANET_REST_URL") || "").replace(/\/$/, "");
-  const KEY = Deno.env.get("SERVICE_ROLE_KEY") || "";
+  const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
+  const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
   if (!REST || !KEY) {
-    return new Response(JSON.stringify({ ok: false, error: "متغیرهای محیطی تنظیم نشده‌اند" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response(JSON.stringify({
+      ok: false,
+      error: "متغیرهای محیطی تنظیم نشده‌اند (REST_BASE_URL یا Service Key)",
+    }), { status: 500, headers: { "Content-Type": "application/json" } });
   }
 
   const headers = {
@@ -78,54 +99,67 @@ Deno.serve(async (req) => {
   };
 
   // خواندن کانال‌ها
-  const chRes = await fetch(`${REST}/channels?select=id,name,link`, { headers });
-  if (!chRes.ok) {
-    return new Response(JSON.stringify({ ok: false, error: `خطای خواندن کانال‌ها: ${chRes.status}` }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
+  let channels;
+  try {
+    const chRes = await fetchWithTimeout(`${REST}/channels?select=id,name,link`, { headers });
+    if (!chRes.ok) throw new Error(`خطای خواندن کانال‌ها: HTTP ${chRes.status}`);
+    channels = await chRes.json();
+  } catch (e) {
+    return new Response(JSON.stringify({ ok: false, error: String(e) }), {
+      status: 500, headers: { "Content-Type": "application/json" },
     });
   }
-  const channels = await chRes.json();
 
   let updated = 0;
   const details = [];
 
   for (const ch of channels) {
     const username = extractUsername(ch.link);
-    if (!username) continue;
+    if (!username) {
+      details.push({ id: ch.id, name: ch.name, skipped: "نام کاربری معتبر ایتا ندارد" });
+      continue;
+    }
 
     try {
-      const res = await fetch(`https://eitaa.com/${username}`, {
+      const res = await fetchWithTimeout(`https://eitaa.com/${username}`, {
         headers: { "User-Agent": UA, "Accept-Language": "fa,en;q=0.9" },
       });
       if (!res.ok) {
-        details.push({ username, error: `HTTP ${res.status}` });
+        details.push({ id: ch.id, username, error: `HTTP ${res.status}` });
         continue;
       }
       const html = await res.text();
       const views = extractViews(html);
-      if (!views.some((v) => v > 1)) {
-        details.push({ username, note: "بازدید واقعی خوانده نشد" });
+      const real = views.filter((v) => v > 1);
+
+      if (real.length === 0) {
+        console.log(`[${username}] بازدید واقعی خوانده نشد؛ تکه HTML: ${debugSnippet(html)}`);
+        details.push({ id: ch.id, username, note: "بازدید واقعی خوانده نشد" });
         continue;
       }
-      const avg = Math.round(views.reduce((a, b) => a + b, 0) / views.length);
-      const patch = await fetch(`${REST}/channels?id=eq.${ch.id}`, {
+
+      const avg = Math.round(real.reduce((a, b) => a + b, 0) / real.length);
+      const patch = await fetchWithTimeout(`${REST}/channels?id=eq.${ch.id}`, {
         method: "PATCH",
         headers,
         body: JSON.stringify({ views_avg: avg }),
-      });
+      }, 15000);
       if (patch.ok) {
         updated++;
-        details.push({ username, views_avg: avg, samples: views.slice(0, 5) });
+        details.push({ id: ch.id, username, views_avg: avg, samples: real.slice(0, 5) });
+        console.log(`[${username}] ✅ views_avg = ${avg}`);
       } else {
-        details.push({ username, error: `PATCH ${patch.status}` });
+        details.push({ id: ch.id, username, error: `PATCH ${patch.status}` });
       }
     } catch (e) {
-      details.push({ username, error: String(e) });
+      details.push({ id: ch.id, username, error: String(e) });
     }
+
+    // مکث کوتاه بین کانال‌ها تا در سقف ۶۰ ثانیه‌ای اجرا جا نشویم
+    await new Promise((r) => setTimeout(r, 800));
   }
 
-  return new Response(JSON.stringify({ ok: true, updated, details }), {
+  return new Response(JSON.stringify({ ok: true, updated, details }, null, 2), {
     headers: { "Content-Type": "application/json" },
   });
 });
