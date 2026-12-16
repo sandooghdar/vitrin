@@ -11,7 +11,7 @@ import requests
 from eitaa import Eitaa
 
 # جلوگیری از هنگ کردن نامحدود تماس‌های داخلی کتابخانه ایتا (که timeout ندارند)
-socket.setdefaulttimeout(15)
+socket.setdefaulttimeout(30)
 
 ARIANET_URL = os.environ.get("ARIANET_URL", "").rstrip("/")
 ARIANET_ANON_KEY = os.environ.get("ARIANET_ANON_KEY", "")
@@ -88,19 +88,51 @@ def extract_username(link: str) -> str:
     return username
 
 
+def request_with_retry(method, url, retries=4, backoff=5, timeout=(10, 45), **kwargs):
+    """ارسال درخواست به آریانت با تلاش مجدد در صورت تایم‌اوت یا خطای موقت.
+    فقط خطاهای شبکه و کدهای 5xx دوباره تلاش می‌شوند؛ خطاهای 4xx یعنی مشکل از
+    درخواست ماست و تلاش مجدد بی‌فایده است."""
+    last_exc = None
+    for attempt in range(1, retries + 1):
+        try:
+            print(f"   → تلاش {attempt}/{retries}: {method} {url}", flush=True)
+            res = requests.request(method, url, headers=HEADERS, timeout=timeout, **kwargs)
+            res.raise_for_status()
+            return res
+        except requests.exceptions.HTTPError as e:
+            last_exc = e
+            status = e.response.status_code if e.response is not None else 0
+            if 400 <= status < 500:
+                # خطای 4xx: مشکل از درخواست است، تلاش مجدد معنا ندارد
+                print(f"   ✖ خطای 4xx ({status})؛ بدون تلاش مجدد رد شد.", flush=True)
+                raise
+            print(f"   ⚠ خطای موقت در تلاش {attempt}: {e}", flush=True)
+            if attempt < retries:
+                wait = backoff * attempt
+                print(f"   ⏳ {wait} ثانیه صبر و تلاش مجدد...", flush=True)
+                time.sleep(wait)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            last_exc = e
+            print(f"   ⚠ خطای موقت در تلاش {attempt}: {e}", flush=True)
+            if attempt < retries:
+                wait = backoff * attempt
+                print(f"   ⏳ {wait} ثانیه صبر و تلاش مجدد...", flush=True)
+                time.sleep(wait)
+    raise last_exc
+
+
 def get_channels():
     url = f"{ARIANET_URL}/channels?select=id,name,link,member_count,views_avg,last_post_at"
     print(f"→ دریافت لیست کانال‌ها از آریانت: {url}", flush=True)
-    res = requests.get(url, headers=HEADERS, timeout=15)
-    res.raise_for_status()
-    print(f"✓ اتصال به آریانت برقرار شد (کد {res.status_code})", flush=True)
-    return res.json()
+    res = request_with_retry("GET", url)
+    data = res.json()
+    print(f"✓ اتصال به آریانت برقرار شد (تعداد کانال‌ها: {len(data)})", flush=True)
+    return data
 
 
 def patch_channel(channel_id: int, payload: dict):
     url = f"{ARIANET_URL}/channels?id=eq.{channel_id}"
-    res = requests.patch(url, headers=HEADERS, json=payload, timeout=15)
-    res.raise_for_status()
+    request_with_retry("PATCH", url, json=payload)
 
 
 def main():
