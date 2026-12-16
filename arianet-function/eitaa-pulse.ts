@@ -12,6 +12,10 @@
 // ۴) یک بار دستی اجرا کنید؛ پاسخ JSON باید برای هر کانال views_avg واقعی نشان دهد.
 // ۵) زمان‌بندی: یا Cron خود آریانت، یا گردش‌کار «فراخوانی نبض زنده در آریانت» در گیت‌هاب.
 //
+// Secret اختیاری EITAA_COOKIE: اگر صفحهٔ عمومی eitaa.com فقط برای کاربر واردشده بازدید
+// واقعی نشان دهد، کوکی نشست را در این Secret بگذارید تا تابع با آن صفحه را بگیرد.
+// بدون این Secret، تابع ناشناس کار می‌کند (رفتار فعلی).
+//
 // سهمیهٔ رایگان آریانت: ۵۰۰ اجرا در ماه (اجرای هر ۶ ساعت = ۱۲۰ اجرا)، ۶۰ ثانیه و ۱۲۸MB در هر اجرا.
 
 const UA = "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 " +
@@ -84,6 +88,7 @@ async function fetchWithTimeout(url, options = {}, ms = 20000) {
 Deno.serve(async (req) => {
   const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
   const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
+  const COOKIE = (Deno.env.get("EITAA_COOKIE") || "").trim();
   if (!REST || !KEY) {
     return new Response(JSON.stringify({
       ok: false,
@@ -122,8 +127,13 @@ Deno.serve(async (req) => {
 
     try {
       const res = await fetchWithTimeout(`https://eitaa.com/${username}`, {
-        headers: { "User-Agent": UA, "Accept-Language": "fa,en;q=0.9" },
+        headers: {
+          "User-Agent": UA,
+          "Accept-Language": "fa,en;q=0.9",
+          ...(COOKIE ? { Cookie: COOKIE, Referer: "https://eitaa.com/" } : {}),
+        },
       });
+      console.log(`[${username}] حالت دریافت: ${COOKIE ? "با کوکی نشست" : "ناشناس"}`);
       if (!res.ok) {
         details.push({ id: ch.id, username, error: `HTTP ${res.status}` });
         continue;
