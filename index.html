@@ -565,11 +565,6 @@
               <span class="count">${toFa(ch.votes || 0)}</span>
             </button>
             <a class="btn btn--view" href="go.html?id=${encodeURIComponent(ch.id)}" target="_blank" rel="noopener" title="رفتن به کانال در ایتا">مشاهده کانال${Number(ch.clicks || 0) > 0 ? ` <span class="count">${toFa(ch.clicks)}</span>` : ''}</a>
-            <a class="app-badge" href="index.html" title="ویترین" aria-label="ویترین">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
-              </svg>
-            </a>
           </footer>
         `;
         grid.appendChild(card);

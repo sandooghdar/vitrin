@@ -269,6 +269,12 @@
       const data = validate();
       if (!data) {
         showToast('چند مورد را درست وارد کن');
+        const firstInvalid = document.querySelector('.field.invalid');
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const ctl = firstInvalid.querySelector('input,select,textarea');
+          if (ctl) ctl.focus({ preventScroll: true });
+        }
         return;
       }
 
@@ -288,9 +294,23 @@
         formSection.style.display = 'none';
         successBox.classList.add('show');
         window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        // نوسازی فوری: تعداد عضو کانال تازه‌ثبت‌شده همین حالا از ایتا گرفته و نوشته می‌شود
+        const lu = usernameFromLink(data.link);
+        if (PULSE_URL && lu) {
+          try {
+            fetch(`${PULSE_URL}?refresh=${encodeURIComponent(lu)}`, {
+              headers: {
+                'apikey': window.APP_CONFIG.ANON_KEY,
+                'Authorization': `Bearer ${window.APP_CONFIG.ANON_KEY}`,
+              },
+              keepalive: true,
+            }).catch(() => {});
+          } catch (_) {}
+        }
       } catch (err) {
         console.error(err);
-        showToast('خطا در ارسال. دوباره تلاش ک.');
+        showToast('خطا در ارسال. دوباره تلاش کن.');
         submitBtn.disabled = false;
         submitBtn.textContent = 'ارسال برای بررسی';
       }

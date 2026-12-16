@@ -126,8 +126,17 @@ async function lookupChannel(username: string): Promise<Response> {
       }), { status: 404, headers: CORS_HEADERS });
     }
     const html = await res.text();
-    const name = metaContent(html, "og:title") || html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() || "";
-    const description = metaContent(html, "og:description");
+    let name = metaContent(html, "og:title") || html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() || "";
+    // پیشوند/پسوند عمومی «ایتا -» را از نام کانال حذف کن
+    name = name
+      .replace(/^\s*(?:ایتا|Eitaa)\s*[-–—|:]\s*/i, "")
+      .replace(/\s*[-–—|:]\s*(?:ایتا|Eitaa)\s*$/i, "")
+      .trim();
+    const rawDesc = metaContent(html, "og:description") || "";
+    // توضیح عمومی خودِ سایت ایتا بیوگرافی کانال نیست؛ آن را برنگردان
+    const GENERIC_DESC = /^(?:پیام\s*رسان.*ایتا.*|Eitaa|ایتا|eitaa\.com)$/i;
+    const description =
+      rawDesc.trim().length >= 10 && !GENERIC_DESC.test(rawDesc.trim()) ? rawDesc : null;
     const avatar = metaContent(html, "og:image");
     const memberCount = extractMemberCount(html);
     return new Response(JSON.stringify({
@@ -139,6 +148,51 @@ async function lookupChannel(username: string): Promise<Response> {
       member_count: memberCount,
       note: memberCount === null ? "تعداد عضو در صفحهٔ عمومی پیدا نشد؛ نبض زنده بعداً پرش می‌کند" : undefined,
     }), { headers: CORS_HEADERS });
+  } catch (e) {
+    return new Response(JSON.stringify({ ok: false, error: String(e) }), {
+      status: 502, headers: CORS_HEADERS,
+    });
+  }
+}
+
+// حالت نوسازی: ?refresh=<username> → بلافاصله بعد از ثبت کانال، member_count را از
+// صفحهٔ عمومی می‌خواند و در دیتابیس می‌نویسد (نبض زندهٔ هر ۶ ساعت بقیهٔ فیلدها را پر می‌کند)
+async function refreshChannel(username: string, REST: string, KEY: string): Promise<Response> {
+  try {
+    const res = await fetchWithTimeout(`https://eitaa.com/${username}`, {
+      headers: { "User-Agent": UA, "Accept-Language": "fa,en;q=0.9" },
+    });
+    if (!res.ok) {
+      return new Response(JSON.stringify({ ok: false, error: `HTTP ${res.status}` }), {
+        status: 404, headers: CORS_HEADERS,
+      });
+    }
+    const html = await res.text();
+    const memberCount = extractMemberCount(html);
+    if (memberCount === null) {
+      return new Response(JSON.stringify({
+        ok: true,
+        updated: false,
+        note: "تعداد عضو در صفحهٔ عمومی نبود؛ نبض زندهٔ هر ۶ ساعت پرش می‌کند",
+      }), { headers: CORS_HEADERS });
+    }
+    const patch = await fetchWithTimeout(
+      `${REST}/channels?link=ilike.*${encodeURIComponent(username)}*`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: KEY,
+          Authorization: `Bearer ${KEY}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({ member_count: memberCount }),
+      },
+    );
+    return new Response(
+      JSON.stringify({ ok: patch.ok, updated: patch.ok, member_count: memberCount }),
+      { status: patch.ok ? 200 : 502, headers: CORS_HEADERS },
+    );
   } catch (e) {
     return new Response(JSON.stringify({ ok: false, error: String(e) }), {
       status: 502, headers: CORS_HEADERS,
@@ -163,6 +217,15 @@ Deno.serve(async (req) => {
   const lookupUser = (new URL(req.url).searchParams.get("username") || "")
     .replace(/^@/, "").trim();
   if (lookupUser) return lookupChannel(lookupUser);
+
+  // حالت نوسازی: بلافاصله بعد از ثبت کانال از فرانت‌اند صدا زده می‌شود
+  const refreshUser = (new URL(req.url).searchParams.get("refresh") || "")
+    .replace(/^@/, "").trim();
+  if (refreshUser) {
+    const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
+    const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
+    return refreshChannel(refreshUser, REST, KEY);
+  }
 
   const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
   const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
