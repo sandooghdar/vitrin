@@ -265,14 +265,21 @@ def main():
             print(f"   ⚠ خطا در get_info برای {username}: {e}", flush=True)
 
         payload = {
-            "views_avg": views_avg,
             "member_count": member_count,
             "last_post_at": last_post_at,
         }
+        # views_avg فقط وقتی نوشته می‌شود که عدد واقعی (بزرگ‌تر از جای‌نگهدار ۱)
+        # خوانده شده باشد؛ وگرنه مقدار قبلی جدول دست‌نخورده می‌ماند تا اگر روزی
+        # از داخل ایران دادهٔ واقعی ثبت شد، اجرای گیت‌هاب آن را صفر نکند.
+        if any(v > 1 for v in views_list):
+            payload["views_avg"] = views_avg
+            views_note = f"میانگین بازدید: {views_avg}"
+        else:
+            views_note = "بازدید واقعی خوانده نشد؛ views_avg دست نخورد"
 
         try:
             patch_channel(ch["id"], payload)
-            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | میانگین بازدید: {views_avg} | آخرین پست: {last_post_at}", flush=True)
+            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | {views_note} | آخرین پست: {last_post_at}", flush=True)
         except Exception as e:
             print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
 
