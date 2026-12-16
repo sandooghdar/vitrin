@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
   <link rel="stylesheet" href="style.css">
   <style>
-    .form-wrap { padding: 16px 0 24px; }
+    .form-wrap { padding-block: 16px 24px; }
     .form-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 4px; }
     .form-sub { font-size: 0.8125rem; color: var(--muted); margin: 0 0 20px; }
     .field { margin-bottom: 14px; }
@@ -196,7 +196,17 @@
     async function lookupChannel(u) {
       lookupHint.textContent = 'در حال دریافت اطلاعات کانال از ایتا...';
       try {
-        const res = await fetch(`${PULSE_URL}?username=${encodeURIComponent(u)}`);
+        const res = await fetch(`${PULSE_URL}?username=${encodeURIComponent(u)}`, {
+          headers: {
+            'apikey': window.APP_CONFIG.ANON_KEY,
+            'Authorization': `Bearer ${window.APP_CONFIG.ANON_KEY}`,
+          },
+        });
+        if (!res.ok) {
+          const err = new Error('HTTP ' + res.status);
+          err.status = res.status;
+          throw err;
+        }
         const j = await res.json();
         if (!j.ok) throw new Error(j.error || 'خطا');
 
@@ -212,7 +222,11 @@
         else if (j.note) msg = 'نام و توضیح گرفته شد. تعداد عضو بعد از ثبت، خودکار به‌روز می‌شود.';
         lookupHint.textContent = '✓ ' + msg;
       } catch (e) {
-        lookupHint.textContent = 'دریافت خودکار ممکن نشد؛ فیلدها را خودت پر کن.';
+        let msg = 'دریافت خودکار ممکن نشد (احتمالاً تابع هنوز با کد جدید Deploy نشده)؛ فیلدها را خودت پر کن.';
+        if (e.status === 401) msg = 'خطای ۴۰۱: تابع احراز هویت را نپذیرفت؛ verify_jwt تابع را در پنل آریانت خاموش کنید.';
+        else if (e.status === 404) msg = 'این کانال در ایتا پیدا نشد؛ لینک را بررسی کن.';
+        else if (e.status) msg = `خطای ${toFa(String(e.status))} از تابع؛ فیلدها را خودت پر کن.`;
+        lookupHint.textContent = msg;
       }
     }
 
