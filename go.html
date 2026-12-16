@@ -8,32 +8,39 @@
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0;
          display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-  .box { text-align: center; }
+  .box { text-align: center; padding: 0 16px; }
   .spin { width: 36px; height: 36px; border: 3px solid #334155; border-top-color: #38bdf8;
           border-radius: 50%; margin: 0 auto 16px; animation: s 0.9s linear infinite; }
   @keyframes s { to { transform: rotate(360deg); } }
-  p { margin: 0; font-size: 14px; }
+  p { margin: 0; font-size: 14px; line-height: 1.8; }
+  .err { color: #fca5a5; font-size: 13px; margin-top: 10px; }
 </style>
 </head>
 <body>
-<div class="box"><div class="spin"></div><p>در حال انتقال به ایتا…</p></div>
+<div class="box"><div class="spin"></div><p>در حال انتقال به ایتا…</p><p class="err" id="err"></p></div>
 <script>
-(function () {
+(async function () {
   const cfg = window.APP_CONFIG;
   const id = new URLSearchParams(location.search).get('id');
+  const errBox = document.getElementById('err');
   if (!id) { location.replace('index.html'); return; }
 
-  fetch(cfg.API_URL + '/channels?id=eq.' + encodeURIComponent(id) + '&select=link', {
-    headers: { apikey: cfg.ANON_KEY, Authorization: 'Bearer ' + cfg.ANON_KEY },
-  })
-    .then(function (r) { return r.json(); })
-    .then(function (rows) {
-      const link = rows && rows[0] && rows[0].link;
-      if (!link) { location.replace('index.html'); return; }
+  let link = null;
+  try {
+    const res = await fetch(cfg.API_URL + '/channels?id=eq.' + encodeURIComponent(id) + '&select=link', {
+      headers: { apikey: cfg.ANON_KEY, Authorization: 'Bearer ' + cfg.ANON_KEY },
+    });
+    const rows = await res.json();
+    link = rows && rows[0] && rows[0].link;
+  } catch (e) {}
+  if (!link) { location.replace('index.html'); return; }
 
-      // ثبت کلیک واقعی؛ keepalive باعث می‌شود درخواست بعد از خروج از صفحه هم کامل شود
-      let visitor = null;
-      try { visitor = localStorage.getItem('wv_uid'); } catch (e) {}
+  // ثبت کلیک واقعی؛ keepalive باعث می‌شود درخواست بعد از خروج از صفحه هم کامل شود
+  let visitor = null;
+  try { visitor = localStorage.getItem('wv_uid'); } catch (e) {}
+
+  try {
+    const r = await Promise.race([
       fetch(cfg.API_URL + '/clicks', {
         method: 'POST',
         keepalive: true,
@@ -44,11 +51,16 @@
           Prefer: 'return=minimal',
         },
         body: JSON.stringify({ channel_id: Number(id), visitor: visitor }),
-      }).catch(function () {});
-
-      location.replace(link);
-    })
-    .catch(function () { location.replace('index.html'); });
+      }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('مهلت ثبت تمام شد')), 2500)),
+    ]);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    location.replace(link);
+  } catch (e) {
+    // نمایش خطا روی صفحه برای تشخیص بدون کنسول، سپس انتقال
+    errBox.textContent = 'ثبت کلیک ناموفق بود: ' + e.message + ' (در حال انتقال…)';
+    setTimeout(function () { location.replace(link); }, 3000);
+  }
 })();
 </script>
 </body>
