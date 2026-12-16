@@ -25,6 +25,17 @@
   const errBox = document.getElementById('err');
   if (!id) { location.replace('index.html'); return; }
 
+  // شناسهٔ بازدیدکننده: همیشه غیرخالی؛ اگر localStorage نبود، همین لحظه ساخته می‌شود
+  function getVisitor() {
+    let v = null;
+    try { v = localStorage.getItem('wv_uid'); } catch (e) {}
+    if (!v) {
+      v = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      try { localStorage.setItem('wv_uid', v); } catch (e) {}
+    }
+    return v;
+  }
+
   let link = null;
   try {
     const res = await fetch(cfg.API_URL + '/channels?id=eq.' + encodeURIComponent(id) + '&select=link', {
@@ -35,23 +46,27 @@
   } catch (e) {}
   if (!link) { location.replace('index.html'); return; }
 
-  // ثبت کلیک واقعی؛ keepalive باعث می‌شود درخواست بعد از خروج از صفحه هم کامل شود
-  let visitor = null;
-  try { visitor = localStorage.getItem('wv_uid'); } catch (e) {}
+  let clickSent = false;
+  async function recordClick() {
+    if (clickSent) return;
+    clickSent = true;
+    return fetch(cfg.API_URL + '/clicks', {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        apikey: cfg.ANON_KEY,
+        Authorization: 'Bearer ' + cfg.ANON_KEY,
+        'Content-Type': 'application/json',
+        // تکراری‌ها (هر بازدیدکننده برای هر کانال) بی‌صدا نادیده گرفته می‌شوند
+        Prefer: 'return=minimal,resolution=ignore-duplicates',
+      },
+      body: JSON.stringify({ channel_id: Number(id), visitor: getVisitor() }),
+    });
+  }
 
   try {
     const r = await Promise.race([
-      fetch(cfg.API_URL + '/clicks', {
-        method: 'POST',
-        keepalive: true,
-        headers: {
-          apikey: cfg.ANON_KEY,
-          Authorization: 'Bearer ' + cfg.ANON_KEY,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
-        },
-        body: JSON.stringify({ channel_id: Number(id), visitor: visitor }),
-      }),
+      recordClick(),
       new Promise((_, rej) => setTimeout(() => rej(new Error('مهلت ثبت تمام شد')), 2500)),
     ]);
     if (!r.ok) throw new Error('HTTP ' + r.status);
