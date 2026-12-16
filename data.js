@@ -102,6 +102,20 @@
         }
 
         const votes = (await api('votes?select=*')) || [];
+
+        // شمارش کلیک‌های واقعی (هر بازدیدکننده یک بار برای هر کانال)
+        let clicks = [];
+        try { clicks = (await api('clicks?select=channel_id,visitor')) || []; } catch (e) { clicks = []; }
+        const seen = new Set();
+        const clickCounts = {};
+        for (const c of clicks) {
+          const key = c.channel_id + '|' + (c.visitor || '');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          clickCounts[c.channel_id] = (clickCounts[c.channel_id] || 0) + 1;
+        }
+        for (const ch of channels) ch.clicks = clickCounts[ch.id] || 0;
+
         this.data = { channels, votes };
         this.online = true;
         saveCache(this.data);
