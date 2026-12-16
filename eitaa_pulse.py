@@ -1,5 +1,8 @@
 """نبض زنده ویترین: خواندن بازدید و تازگی پست‌ها و تعداد اعضای واقعی هر کانال
-و ثبت آن‌ها در جدول channels آریانت. هر ۶ ساعت با گیت‌هاب اکشنز اجرا می‌شود."""
+و ثبت آن‌ها در جدول channels آریانت. هر ۶ ساعت با گیت‌هاب اکشنز اجرا می‌شود.
+
+بازدیدها مستقیم از HTML صفحهٔ وب کانال ایتا خوانده می‌شوند، چون کتابخانهٔ
+EitaaPyKit برای همهٔ پست‌ها مقدار '1' برمی‌گرداند (مشاهده‌شده در لاگ اجرا)."""
 
 import os
 import re
@@ -26,6 +29,11 @@ HEADERS = {
     "Authorization": f"Bearer {ARIANET_ANON_KEY}",
     "Content-Type": "application/json",
     "Prefer": "return=minimal",
+}
+
+WEB_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    "Accept-Language": "fa,en;q=0.9",
 }
 
 # ارقام فارسی و عربی + ممیز فارسی
@@ -88,24 +96,24 @@ def extract_username(link: str) -> str:
     return username
 
 
-def request_with_retry(method, url, retries=4, backoff=5, timeout=(10, 45), **kwargs):
-    """ارسال درخواست به آریانت با تلاش مجدد در صورت تایم‌اوت یا خطای موقت.
+def request_with_retry(method, url, retries=4, backoff=5, timeout=(10, 45), headers=None, **kwargs):
+    """ارسال درخواست با تلاش مجدد در صورت تایم‌اوت یا خطای موقت.
     فقط خطاهای شبکه و کدهای 5xx دوباره تلاش می‌شوند؛ خطاهای 4xx یعنی مشکل از
     درخواست ماست و تلاش مجدد بی‌فایده است."""
+    use_headers = headers if headers is not None else HEADERS
     last_exc = None
     for attempt in range(1, retries + 1):
         try:
             print(f"   → تلاش {attempt}/{retries}: {method} {url}", flush=True)
-            res = requests.request(method, url, headers=HEADERS, timeout=timeout, **kwargs)
+            res = requests.request(method, url, headers=use_headers, timeout=timeout, **kwargs)
             res.raise_for_status()
             return res
         except requests.exceptions.HTTPError as e:
-            last_exc = e
             status = e.response.status_code if e.response is not None else 0
             if 400 <= status < 500:
-                # خطای 4xx: مشکل از درخواست است، تلاش مجدد معنا ندارد
                 print(f"   ✖ خطای 4xx ({status})؛ بدون تلاش مجدد رد شد.", flush=True)
                 raise
+            last_exc = e
             print(f"   ⚠ خطای موقت در تلاش {attempt}: {e}", flush=True)
             if attempt < retries:
                 wait = backoff * attempt
@@ -135,6 +143,58 @@ def patch_channel(channel_id: int, payload: dict):
     request_with_retry("PATCH", url, json=payload)
 
 
+def debug_html_snippet(html: str):
+    """در صورت نبود بازدید، تکه‌ای از HTML را چاپ می‌کند تا ساختار واقعی دیده شود"""
+    idx = html.find("مشاهده")
+    if idx == -1:
+        idx = html.find("views")
+    if idx == -1:
+        idx = html.find("tgme_widget_message")
+    if idx == -1:
+        idx = 0
+    snippet = html[max(0, idx - 200): idx + 500].replace("\n", " ")
+    print(f"   [دیباگ HTML]: {snippet[:600]}", flush=True)
+
+
+def scrape_views_from_web(username: str):
+    """خواندن مستقیم صفحهٔ وب کانال ایتا برای استخراج بازدید واقعی هر پست"""
+    url = f"https://eitaa.com/{username}"
+    print(f"   🌐 دریافت صفحه وب کانال: {url}", flush=True)
+    res = request_with_retry("GET", url, headers=WEB_HEADERS, timeout=(10, 30))
+    html = res.text
+
+    views_found = []
+
+    # الگوی ۱: عنصر بازدید به سبک tgme (پیش‌نمایش وب ایتا از تلگرام الگو گرفته)
+    raw = re.findall(r'tgme_widget_message_views[^>]*>\s*([^<]+?)\s*<', html)
+    if raw:
+        print(f"   [دیباگ] مقادیر خام عنصر views: {raw[:10]}", flush=True)
+        views_found = [v for v in (to_int(x) for x in raw) if v is not None]
+
+    # الگوی ۲: متن «N مشاهده» یا «N بازدید» در خود صفحه
+    if not views_found:
+        raw = re.findall(
+            r'([0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?\s*(?:هزار|میلیون|[KkMm])?)\s*(?:مشاهده|بازدید|view)',
+            html,
+        )
+        if raw:
+            print(f"   [دیباگ] مقادیر خام الگوی متنی: {raw[:10]}", flush=True)
+            views_found = [v for v in (to_int(x) for x in raw) if v is not None]
+
+    # الگوی ۳: ویژگی data-view یا data-views
+    if not views_found:
+        raw = re.findall(r'data-views?="([^"]+)"', html)
+        if raw:
+            views_found = [v for v in (to_int(x) for x in raw) if v is not None]
+
+    print(f"   🔎 بازدیدهای استخراج‌شده از HTML: {views_found[:10]}", flush=True)
+
+    if not views_found:
+        debug_html_snippet(html)
+
+    return views_found
+
+
 def main():
     channels = get_channels()
     print(f"تعداد کانال‌ها برای بررسی نبض: {len(channels)}", flush=True)
@@ -148,35 +208,29 @@ def main():
 
         print(f"🔍 بررسی نبض کانال: {name} (@{username})", flush=True)
 
-        # ۱) آخرین پیام‌ها: میانگین بازدید و زمان آخرین پست
-        messages = []
+        # ۱) بازدیدها را مستقیم از HTML صفحهٔ وب می‌خوانیم
+        views_list = []
+        try:
+            views_list = scrape_views_from_web(username)
+        except Exception as e:
+            print(f"   ⚠ خطا در دریافت HTML وب برای {username}: {e}", flush=True)
+
+        # ۲) زمان آخرین پست از EitaaPyKit (که درست کار می‌کند)
+        latest_time = None
         try:
             messages = Eitaa.get_latest_messages(username) or []
+            for msg in messages[:10]:
+                if isinstance(msg, dict):
+                    dt = parse_time(msg.get("iso_time") or msg.get("time"))
+                    if dt and (latest_time is None or dt > latest_time):
+                        latest_time = dt
         except Exception as e:
             print(f"   ⚠ خطا در get_latest_messages برای {username}: {e}", flush=True)
-
-        # برای دیدن فرمت واقعی در لاگ گیت‌هاب؛ بعد از رفع مشکل می‌توان حذفش کرد
-        raw_views = [m.get("views") if isinstance(m, dict) else None for m in messages[:10]]
-        print(f"   [دیباگ] بازدیدهای خام: {raw_views}", flush=True)
-
-        views_list = []
-        latest_time = None
-
-        for msg in messages[:10]:
-            if not isinstance(msg, dict):
-                continue
-            v = to_int(msg.get("views"))
-            if v is not None and v >= 0:
-                views_list.append(v)
-            # کلید واقعی زمان در کتابخانه iso_time است؛ time هم برای احتیاط
-            dt = parse_time(msg.get("iso_time") or msg.get("time"))
-            if dt and (latest_time is None or dt > latest_time):
-                latest_time = dt
 
         views_avg = int(round(sum(views_list) / len(views_list))) if views_list else 0
         last_post_at = latest_time.isoformat() if latest_time else None
 
-        # ۲) تعداد اعضای واقعی از صفحه کانال
+        # ۳) تعداد اعضای واقعی از صفحه کانال
         member_count = to_int(ch.get("member_count")) or 0
         try:
             info = Eitaa.get_info(username)
