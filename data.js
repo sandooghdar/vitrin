@@ -91,15 +91,8 @@
 
     async load() {
       try {
-        let channels = await api('channels?select=*&order=votes.desc');
-        if (!channels || !channels.length) {
-          const seeded = await api('channels', {
-            method: 'POST',
-            headers: { Prefer: 'return=representation' },
-            body: JSON.stringify(cfg.SEED_CHANNELS),
-          });
-          channels = Array.isArray(seeded) ? seeded : [];
-        }
+        // کانال‌های نمونهٔ اولیه حذف شده‌اند؛ دیگر به‌صورت خودکار Seed نمی‌شود
+        const channels = (await api('channels?select=*&order=votes.desc')) || [];
 
         const votes = (await api('votes?select=*')) || [];
 
@@ -115,6 +108,7 @@
           clickCounts[c.channel_id] = (clickCounts[c.channel_id] || 0) + 1;
         }
         for (const ch of channels) ch.clicks = clickCounts[ch.id] || 0;
+        this.computeScores(channels);
 
         this.data = { channels, votes };
         this.online = true;
@@ -122,14 +116,8 @@
       } catch (e) {
         console.warn('اتصال به آریانت ناموفق بود؛ استفاده از حافظه محلی:', e);
         const local = loadCache();
-        this.data = local || {
-          channels: cfg.SEED_CHANNELS.map((c, i) => ({
-            id: i + 1,
-            ...c,
-            created_at: new Date().toISOString(),
-          })),
-          votes: [],
-        };
+        this.data = local || { channels: [], votes: [] };
+        this.computeScores(this.data.channels);
         this.online = false;
         saveCache(this.data);
       }
@@ -234,6 +222,25 @@
       return newCh;
     },
 
+    // امتیاز ویترینم: ۴۰٪ رأی + ۳۰٪ کلیک یکتا + ۲۰٪ تازگی آخرین پست + ۱۰٪ تأیید مالکیت
+    computeScores(channels) {
+      const maxVotes = Math.max(1, ...channels.map(c => Number(c.votes || 0)));
+      const maxClicks = Math.max(1, ...channels.map(c => Number(c.clicks || 0)));
+      const now = Date.now();
+      for (const c of channels) {
+        const votesPart = 40 * (Number(c.votes || 0) / maxVotes);
+        const clicksPart = 30 * (Number(c.clicks || 0) / maxClicks);
+        let freshPart = 0;
+        if (c.last_post_at) {
+          const days = (now - new Date(c.last_post_at).getTime()) / 86400000;
+          freshPart = Math.max(0, Math.min(20, 20 * (1 - days / 30)));
+        }
+        const verifiedPart = c.status === 'verified' ? 10 : 0;
+        c.score = Math.round(votesPart + clicksPart + freshPart + verifiedPart);
+      }
+      return channels;
+    },
+
     getRankings(period = 'day') {
       const now = new Date();
       const cutoff = new Date(now);
@@ -250,7 +257,7 @@
       });
 
       return this.data.channels
-        .map(c => ({ ...c, periodVotes: counts[c.id] || 0 }))
+        .map(c => ({ ...c, periodVotes: counts[c.id] || 0, score: c.score || 0 }))
         .filter(c => c.periodVotes > 0)
         .sort((a, b) => b.periodVotes - a.periodVotes)
         .slice(0, 10);
