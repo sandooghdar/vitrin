@@ -202,6 +202,21 @@
       0%   { transform: translate(-50%, -50%) scale(1.5); opacity: 1; }
       100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0); opacity: 0; }
     }
+
+    /* نشان نبض زنده */
+    .pulse-badge {
+      display: inline-block;
+      font-size: 0.625rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      margin-inline-start: 4px;
+      border-radius: 5px;
+      vertical-align: middle;
+    }
+    .pulse-active   { background: rgba(16,185,129,0.14); color: #059669; }
+    .pulse-hot      { background: rgba(249,115,22,0.14); color: #EA580C; }
+    .pulse-stagnant { background: rgba(239,68,68,0.14);  color: #DC2626; }
+    .pulse-unknown  { background: var(--surface-2, #F3F4F6); color: var(--muted, #6B7280); }
   </style>
 </head>
 <body>
@@ -352,11 +367,10 @@
     const searchInput = document.getElementById('searchInput');
     const chips = document.querySelectorAll('.chip');
     const leagueSegs = document.querySelectorAll('.league-seg');
+
     const votePill = document.getElementById('votePill');
     const randomBtn = document.getElementById('randomBtn');
     const toastEl = document.getElementById('toast');
-
-    let league = 'all';
 
     /* ====== تاریخ شمسی ====== */
     function toJalali(gy, gm, gd) {
@@ -463,11 +477,35 @@
       return c ? c.label : cat;
     }
 
-    function leagueOf(v) {
-      if (league === 'nou') return v < 20;
-      if (league === 'ost') return v >= 20 && v < 50;
-      if (league === 'sep') return v >= 50;
-      return true;
+    // لیگ بر اساس عضو واقعی؛ اگر member_count هنوز ۰ بود، موقتاً بر اساس رأی
+    function getLeague(ch) {
+      const m = Number(ch.member_count || 0);
+      if (m > 0) {
+        if (m < 500) return 'nou';        // نوپا: زیر ۵۰۰
+        if (m <= 5000) return 'ost';      // استوار: ۵۰۰ تا ۵٬۰۰۰
+        return 'sep';                     // سپیدار: بالای ۵٬۰۰۰
+      }
+      const v = Number(ch.votes || 0);
+      if (v < 20) return 'nou';
+      if (v <= 50) return 'ost';
+      return 'sep';
+    }
+
+    // وضعیت نبض زنده: فعال / پرمخاطب / راکد / نامشخص
+    function getPulse(ch) {
+      const hasData = ch.last_post_at || Number(ch.views_avg || 0) > 0;
+      if (!hasData) return { text: 'نبض نامشخص', cls: 'pulse-unknown' };
+
+      const last = ch.last_post_at ? new Date(ch.last_post_at) : null;
+      const days = last ? (Date.now() - last.getTime()) / (1000 * 3600 * 24) : 999;
+      if (days > 7) return { text: 'راکد', cls: 'pulse-stagnant' };
+
+      const m = Number(ch.member_count || 0);
+      const v = Number(ch.views_avg || 0);
+      if (v > 0 && ((m > 0 && v >= m * 0.3) || v >= 500)) {
+        return { text: 'پرمخاطب', cls: 'pulse-hot' };
+      }
+      return { text: 'فعال', cls: 'pulse-active' };
     }
 
     function injectSkeletons() {
@@ -517,7 +555,7 @@
                 <h2 class="card__name">${escapeHtml(ch.name)}</h2>
                 <span class="status ${statusClass(ch.status)}"></span>
               </div>
-              <span class="card__cat">${escapeHtml(catLabel(ch.category))}</span>
+              <span class="card__cat">${escapeHtml(catLabel(ch.category))}</span><span class="pulse-badge ${getPulse(ch).cls}" title="وضعیت فعالیت واقعی کانال">${getPulse(ch).text}</span>
             </div>
           </header>
           <p class="card__desc">${escapeHtml(ch.description || '')}</p>
@@ -552,16 +590,18 @@
 
     function updateLeaders() {
       const chans = Store.data.channels;
-      const top = pred => chans
-        .filter(c => pred(c.votes || 0))
-        .sort((a, b) => (b.votes || 0) - (a.votes || 0))[0];
+      const leaders = { nou: null, ost: null, sep: null };
+      chans.forEach(ch => {
+        const lg = getLeague(ch);
+        if (!leaders[lg] || (ch.votes || 0) > (leaders[lg].votes || 0)) leaders[lg] = ch;
+      });
       const set = (id, ch) => {
         const el = document.getElementById(id);
         if (el) el.textContent = ch ? ch.name : 'در انتظار';
       };
-      set('leaderNou', top(v => v < 20));
-      set('leaderOst', top(v => v >= 20 && v < 50));
-      set('leaderSep', top(v => v >= 50));
+      set('leaderNou', leaders.nou);
+      set('leaderOst', leaders.ost);
+      set('leaderSep', leaders.sep);
     }
 
     function updateVotePill() {
@@ -572,11 +612,13 @@
     function applyFilter() {
       const q = searchInput.value.trim().toLowerCase();
       const activeCat = document.querySelector('.chip.active').dataset.cat;
+      const activeLeague = document.querySelector('.league-seg.active')?.dataset.league || 'all';
       let visible = 0;
 
       document.querySelectorAll('.card--real').forEach(card => {
+        const ch = Store.data.channels.find(c => String(c.id) === card.dataset.id);
+        if (!ch) return;
         const cat = card.dataset.cat;
-        const votes = parseInt(card.dataset.votes, 10) || 0;
         const isnew = card.dataset.isnew === '1';
         const text = card.textContent.toLowerCase();
 
@@ -585,7 +627,7 @@
           activeCat === 'all' ? true :
           activeCat === 'new' ? isnew :
           cat === activeCat;
-        const matchLeague = leagueOf(votes);
+        const matchLeague = activeLeague === 'all' || getLeague(ch) === activeLeague;
 
         const show = matchQ && matchCat && matchLeague;
         card.style.display = show ? '' : 'none';
@@ -719,7 +761,6 @@
       seg.addEventListener('click', () => {
         leagueSegs.forEach(s => s.classList.remove('active'));
         seg.classList.add('active');
-        league = seg.dataset.league;
         applyFilter();
       });
     });
