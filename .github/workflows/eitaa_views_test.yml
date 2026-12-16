@@ -1,0 +1,36 @@
+name: تست بازدید واقعی با مرورگر (Playwright)
+
+on:
+  workflow_dispatch:
+    inputs:
+      username:
+        description: 'نام کاربری کانال ایتا برای تست'
+        required: false
+        default: 'arzoonee'
+
+jobs:
+  views-test:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUNBUFFERED: "1"
+      EITAA_USERNAME: ${{ github.event.inputs.username }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: نصب Playwright و کروم
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: اجرای تست بازدید
+        run: python eitaa_views_test.py
+
+      - name: آپلود HTML رندرشده
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-html
+          path: rendered.html
