@@ -33,27 +33,25 @@ FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫،", "01234
 
 
 def to_int(value):
-    """تبدیل مقادیر عددی (رقم فارسی، ممیز فارسی، پسوند K/M) به عدد صحیح"""
+    """تبدیل مقادیر عددی به عدد صحیح.
+    «۴۳»، «43 مشاهده»، «1.3هزار مشاهده»، «1.2K» و «۲ میلیون» را می‌فهمد."""
     if value is None:
         return None
     if isinstance(value, bool):
         return int(value)
     if isinstance(value, (int, float)):
         return int(value)
-    s = str(value).translate(FA_DIGITS).strip().replace(",", "")
-    if not s:
+    s = str(value).translate(FA_DIGITS).strip()
+    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*(هزار|میلیون|[KkMm])?", s)
+    if not m:
         return None
-    mult = 1
-    if s.endswith(("K", "k")):
-        mult = 1000
-        s = s[:-1]
-    elif s.endswith(("M", "m")):
-        mult = 1000000
-        s = s[:-1]
-    try:
-        return int(float(s) * mult)
-    except ValueError:
-        return None
+    num = float(m.group(1))
+    suffix = m.group(2) or ""
+    if suffix in ("هزار", "K", "k"):
+        num *= 1000
+    elif suffix in ("میلیون", "M", "m"):
+        num *= 1000000
+    return int(round(num))
 
 
 def parse_time(value):
@@ -124,6 +122,10 @@ def main():
             messages = Eitaa.get_latest_messages(username) or []
         except Exception as e:
             print(f"   ⚠ خطا در get_latest_messages برای {username}: {e}", flush=True)
+
+        # برای دیدن فرمت واقعی در لاگ گیت‌هاب؛ بعد از رفع مشکل می‌توان حذفش کرد
+        raw_views = [m.get("views") if isinstance(m, dict) else None for m in messages[:10]]
+        print(f"   [دیباگ] بازدیدهای خام: {raw_views}", flush=True)
 
         views_list = []
         latest_time = None
