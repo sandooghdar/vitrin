@@ -104,6 +104,7 @@
         <div class="field" id="f-link">
           <label for="link">لینک کانال</label>
           <input type="url" id="link" placeholder="https://eitaa.com/yourchannel" required>
+          <div class="hint" id="lookupHint"></div>
           <div class="err">لینک معتبر وارد کن (با https://).</div>
         </div>
 
@@ -177,6 +178,54 @@
     function markInvalid(id, invalid) {
       document.getElementById(id).classList.toggle('invalid', invalid);
     }
+
+    // ===== فرم هوشمند: گرفتن خودکار نام و توضیح از ایتا =====
+    const PULSE_URL = (window.APP_CONFIG.PULSE_FUNCTION_URL || '').replace(/\/+$/, '');
+    const linkInput = document.getElementById('link');
+    const lookupHint = document.getElementById('lookupHint');
+    let lookupTimer = null;
+    let lastLookupUser = '';
+
+    function usernameFromLink(v) {
+      const m = String(v).match(/eitaa\.com\/([^/?#]+)/);
+      if (!m) return '';
+      const u = m[1].replace(/^@/, '');
+      return ['', 'joinchat', 's'].includes(u.toLowerCase()) ? '' : u;
+    }
+
+    async function lookupChannel(u) {
+      lookupHint.textContent = 'در حال دریافت اطلاعات کانال از ایتا...';
+      try {
+        const res = await fetch(`${PULSE_URL}?username=${encodeURIComponent(u)}`);
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'خطا');
+
+        const nameEl = document.getElementById('name');
+        if (j.name && !nameEl.value.trim()) nameEl.value = j.name.slice(0, 40);
+        if (j.description && !description.value.trim()) {
+          description.value = j.description.slice(0, 200);
+          description.dispatchEvent(new Event('input'));
+        }
+
+        let msg = 'اطلاعات از ایتا گرفته شد؛ می‌توانی ویرایشش کنی.';
+        if (j.member_count) msg = `اطلاعات گرفته شد؛ حدود ${toFa(j.member_count.toLocaleString('en-US'))} عضو. تعداد عضو را خود سیستم هر ۶ ساعت به‌روز می‌کند.`;
+        else if (j.note) msg = 'نام و توضیح گرفته شد. تعداد عضو بعد از ثبت، خودکار به‌روز می‌شود.';
+        lookupHint.textContent = '✓ ' + msg;
+      } catch (e) {
+        lookupHint.textContent = 'دریافت خودکار ممکن نشد؛ فیلدها را خودت پر کن.';
+      }
+    }
+
+    linkInput.addEventListener('input', () => {
+      if (!PULSE_URL) return;
+      clearTimeout(lookupTimer);
+      const u = usernameFromLink(linkInput.value);
+      if (!u || u === lastLookupUser) return;
+      lookupTimer = setTimeout(() => {
+        lastLookupUser = u;
+        lookupChannel(u);
+      }, 900);
+    });
 
     function validate() {
       let ok = true;
