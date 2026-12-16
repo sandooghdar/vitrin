@@ -9,6 +9,8 @@ on:
 jobs:
   pulse:
     runs-on: ubuntu-latest
+    env:
+      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -18,6 +20,20 @@ jobs:
 
       - name: نصب کتابخانه‌ها
         run: pip install eitaa requests
+
+      - name: تست اتصال به آریانت و ایتا
+        env:
+          ARIANET_URL: ${{ secrets.ARIANET_URL }}
+          ARIANET_ANON_KEY: ${{ secrets.ARIANET_ANON_KEY }}
+        run: |
+          echo "=== تست آریانت ==="
+          curl -sS --max-time 15 -o /dev/null -w "Arianet HTTP %{http_code} in %{time_total}s\n" \
+            -H "apikey: $ARIANET_ANON_KEY" \
+            -H "Authorization: Bearer $ARIANET_ANON_KEY" \
+            "$ARIANET_URL/channels?select=id&limit=1" || echo "❌ اتصال به آریانت برقرار نشد"
+          echo "=== تست ایتا ==="
+          curl -sS --max-time 15 -o /dev/null -w "Eitaa HTTP %{http_code} in %{time_total}s\n" \
+            "https://eitaa.com/" || echo "❌ اتصال به ایتا برقرار نشد"
 
       - name: اجرای اسکریپت نبض زنده
         env:

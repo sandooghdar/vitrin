@@ -3,14 +3,23 @@
 
 import os
 import re
-import time as time_mod
+import time
+import socket
 from datetime import datetime, timezone
 
 import requests
 from eitaa import Eitaa
 
-ARIANET_URL = os.environ["ARIANET_URL"].rstrip("/")
-ARIANET_ANON_KEY = os.environ["ARIANET_ANON_KEY"]
+# جلوگیری از هنگ کردن نامحدود تماس‌های داخلی کتابخانه ایتا (که timeout ندارند)
+socket.setdefaulttimeout(15)
+
+ARIANET_URL = os.environ.get("ARIANET_URL", "").rstrip("/")
+ARIANET_ANON_KEY = os.environ.get("ARIANET_ANON_KEY", "")
+
+if not ARIANET_URL or not ARIANET_ANON_KEY:
+    raise SystemExit("خطا: متغیرهای ARIANET_URL یا ARIANET_ANON_KEY در Secrets گیت‌هاب تنظیم نشده‌اند.")
+if not ARIANET_URL.startswith("http"):
+    raise SystemExit("خطا: ARIANET_URL باید با https:// شروع شود.")
 
 HEADERS = {
     "apikey": ARIANET_ANON_KEY,
@@ -69,47 +78,52 @@ def parse_time(value):
 def extract_username(link: str) -> str:
     if not link:
         return ""
-    m = re.search(r"eitaa\.com/([^/?#]+)", str(link))
-    if m:
-        username = m.group(1).strip().lstrip("@")
-        # لینک‌هایی مثل joinchat شناسه دعوت هستند و برای خواندن پست‌ها مناسب نیستند
-        if username.lower() in ("", "joinchat", "s"):
-            return ""
-        return username
-    return str(link).strip().lstrip("@")
+    link = str(link).strip()
+    m = re.search(r"eitaa\.com/([^/?#]+)", link)
+    if not m:
+        # اگر لینک اصلاً دامنه ایتا ندارد، رد کن
+        return ""
+    username = m.group(1).strip().lstrip("@")
+    # لینک‌های عمومی که نام کاربری واقعی نیستند
+    if username.lower() in ("", "joinchat", "s"):
+        return ""
+    return username
 
 
 def get_channels():
     url = f"{ARIANET_URL}/channels?select=id,name,link,member_count,views_avg,last_post_at"
-    res = requests.get(url, headers=HEADERS, timeout=30)
+    print(f"→ دریافت لیست کانال‌ها از آریانت: {url}", flush=True)
+    res = requests.get(url, headers=HEADERS, timeout=15)
     res.raise_for_status()
+    print(f"✓ اتصال به آریانت برقرار شد (کد {res.status_code})", flush=True)
     return res.json()
 
 
 def patch_channel(channel_id: int, payload: dict):
     url = f"{ARIANET_URL}/channels?id=eq.{channel_id}"
-    res = requests.patch(url, headers=HEADERS, json=payload, timeout=30)
+    res = requests.patch(url, headers=HEADERS, json=payload, timeout=15)
     res.raise_for_status()
 
 
 def main():
     channels = get_channels()
-    print(f"تعداد کانال‌ها برای بررسی نبض: {len(channels)}")
+    print(f"تعداد کانال‌ها برای بررسی نبض: {len(channels)}", flush=True)
 
     for ch in channels:
+        name = ch.get("name")
         username = extract_username(ch.get("link", ""))
         if not username:
-            print(f"⏭ کانال «{ch.get('name')}» نام کاربری معتبر ایتا ندارد؛ رد شد.")
+            print(f"⏭ کانال «{name}» نام کاربری معتبر ایتا ندارد؛ رد شد.", flush=True)
             continue
 
-        print(f"🔍 بررسی نبض کانال: {ch.get('name')} (@{username})")
+        print(f"🔍 بررسی نبض کانال: {name} (@{username})", flush=True)
 
         # ۱) آخرین پیام‌ها: میانگین بازدید و زمان آخرین پست
         messages = []
         try:
             messages = Eitaa.get_latest_messages(username) or []
         except Exception as e:
-            print(f"   ⚠ خطا در get_latest_messages برای {username}: {e}")
+            print(f"   ⚠ خطا در get_latest_messages برای {username}: {e}", flush=True)
 
         views_list = []
         latest_time = None
@@ -120,8 +134,8 @@ def main():
             v = to_int(msg.get("views"))
             if v is not None and v >= 0:
                 views_list.append(v)
-            # کلید زمان در EitaaPyKit «iso_time» است
-            dt = parse_time(msg.get("iso_time"))
+            # کلید واقعی زمان در کتابخانه iso_time است؛ time هم برای احتیاط
+            dt = parse_time(msg.get("iso_time") or msg.get("time"))
             if dt and (latest_time is None or dt > latest_time):
                 latest_time = dt
 
@@ -137,7 +151,7 @@ def main():
                 if users is not None:
                     member_count = users
         except Exception as e:
-            print(f"   ⚠ خطا در get_info برای {username}: {e}")
+            print(f"   ⚠ خطا در get_info برای {username}: {e}", flush=True)
 
         payload = {
             "views_avg": views_avg,
@@ -147,14 +161,14 @@ def main():
 
         try:
             patch_channel(ch["id"], payload)
-            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | میانگین بازدید: {views_avg} | آخرین پست: {last_post_at}")
+            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | میانگین بازدید: {views_avg} | آخرین پست: {last_post_at}", flush=True)
         except Exception as e:
-            print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}")
+            print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
 
-        # مکث کوتاه بین کانال‌ها تا به سایت ایتا فشار نیاید
-        time_mod.sleep(2)
+        # مکث کوتاه بین کانال‌ها برای فشار نیامدن به ایتا
+        time.sleep(1.5)
 
-    print("اجرای نبض زنده پایان یافت.")
+    print("اجرای نبض زنده پایان یافت.", flush=True)
 
 
 if __name__ == "__main__":
