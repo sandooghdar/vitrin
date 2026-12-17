@@ -1,9 +1,11 @@
-"""نبض زنده ویترین: خواندن بازدید و تازگی پست‌ها، تعداد اعضای واقعی و لوگوی هر کانال
-و ثبت آن‌ها در جدول channels آریانت. هر ۶ ساعت با گیت‌هاب اکشنز اجرا می‌شود.
+"""نبض زنده ویترین: خواندن بازدید و تازگی پست‌ها، تعداد اعضای واقعی، لوگو،
+نام تمیز، بیوگرافی واقعی و تیک تأیید ایتا برای هر کانال و ثبت آن‌ها در جدول
+channels آریانت. هر ۶ ساعت با گیت‌هاب اکشنز اجرا می‌شود.
 
 بازدیدها مستقیم از HTML صفحهٔ وب کانال ایتا خوانده می‌شوند، چون کتابخانهٔ
 EitaaPyKit برای همهٔ پست‌ها مقدار '1' برمی‌گرداند (مشاهده‌شده در لاگ اجرا).
-لوگوی کانال هم از همان HTML (تگ og:image یا تصویر پروفایل) استخراج می‌شود."""
+نام، بیوگرافی، لوگو، اعضا و تیک ایتا از همان یک فراخوانی Eitaa.get_info
+می‌آیند؛ اگر خطا داد یا فیلدی خالی بود، fallback از HTML صفحهٔ وب خوانده می‌شود."""
 
 import os
 import re
@@ -250,6 +252,36 @@ def extract_avatar_url(html: str):
     return None
 
 
+def strip_tags(s: str) -> str:
+    """حذف تگ‌های HTML و فشرده‌سازی فاصله‌ها"""
+    s = re.sub(r"<[^>]+>", " ", s or "")
+    return " ".join(s.replace("&nbsp;", " ").split())
+
+
+def extract_channel_meta(html: str):
+    """Fallback نام و توضیح کانال از HTML صفحهٔ وب ایتا (سلکتورهای واقعی ایتا).
+    اگر get_info خطا داد یا فیلدی خالی بود، از همین‌جا پر می‌شود."""
+    name = desc = None
+    m = (
+        re.search(r'etme_channel_info_header_title[^>]*>\s*<span[^>]*>([^<]+)<', html)
+        or re.search(r'etme_page_title[^>]*>\s*<span[^>]*>([^<]+)<', html)
+    )
+    if m:
+        name = " ".join(m.group(1).split())
+    m = re.search(r'etme_channel_info_description[^>]*>(.*?)</div>', html, re.S)
+    if m:
+        desc = " ".join(strip_tags(m.group(1)).split())
+    return name, desc
+
+
+def clean_name(raw: str) -> str:
+    """حذف پیشوند «ایتا - » از نام کانال"""
+    return re.sub(r"^ایتا\s*-\s*", "", (raw or "").strip()).strip()
+
+
+GENERIC_DESC = "پیام‌رسان ایرانی ایتا"  # توضیح عمومی سایت؛ بیوگرافی واقعی نیست
+
+
 def scrape_views_from_web(username: str):
     """خواندن مستقیم صفحهٔ وب کانال ایتا برای استخراج بازدید واقعی هر پست.
     اول با User-Agent گوگل‌بات، بعد با مرورگر موبایل امتحان می‌شود.
@@ -316,22 +348,49 @@ def main():
         views_avg = int(round(sum(views_list) / len(views_list))) if views_list else 0
         last_post_at = latest_time.isoformat() if latest_time else None
 
-        # ۳) تعداد اعضای واقعی از صفحه کانال (+ فیلد image_url برای لوگو)
+        # ۳) مشخصات کامل کانال از get_info: اعضا، نام، بیوگرافی، تیک ایتا
+        # (لوگو از image_url همان خروجی در بخش ۴ خوانده می‌شود؛ بدون درخواست اضافه)
         member_count = to_int(ch.get("member_count")) or 0
         info = None
+        info_name = None       # نام تمیزِ کانال (بدون پیشوند «ایتا - »)
+        info_desc = None       # بیوگرافی واقعی؛ توضیح عمومی سایت فیلتر می‌شود
+        info_verified = None   # تیک تأیید خود ایتا (True/False)؛ در خطا None می‌ماند
         try:
             info = Eitaa.get_info(username)
             if isinstance(info, dict):
                 users = to_int(info.get("users"))
                 if users is not None:
                     member_count = users
+                info_name = clean_name(info.get("name") or "") or None
+                raw_desc = " ".join((info.get("description") or "").split())
+                info_desc = raw_desc or None
+                if info_desc == GENERIC_DESC:
+                    info_desc = None
+                info_verified = bool(info.get("is_verified"))
         except Exception as e:
             print(f"   ⚠ خطا در get_info برای {username}: {e}", flush=True)
+
+        # fallback: اگر get_info خطا داد یا فیلدی خالی بود، نام/بیو از HTML صفحهٔ وب
+        if page_html and (info_name is None or info_desc is None):
+            try:
+                fb_name, fb_desc = extract_channel_meta(page_html)
+                if info_name is None and fb_name:
+                    info_name = clean_name(fb_name)
+                if info_desc is None and fb_desc and fb_desc != GENERIC_DESC:
+                    info_desc = fb_desc
+            except Exception as e:
+                print(f"   ⚠ خطا در استخراج نام/بیوگرافی از HTML برای {username}: {e}", flush=True)
 
         payload = {
             "member_count": member_count,
             "last_post_at": last_post_at,
         }
+        if info_name:
+            payload["name"] = info_name
+        if info_desc:
+            payload["description"] = info_desc
+        if info_verified is not None:
+            payload["eitaa_verified"] = info_verified
         # views_avg فقط وقتی نوشته می‌شود که عدد واقعی (بزرگ‌تر از جای‌نگهدار ۱)
         # خوانده شده باشد؛ وگرنه مقدار قبلی جدول دست‌نخورده می‌ماند تا اگر روزی
         # از داخل ایران دادهٔ واقعی ثبت شد، اجرای گیت‌هاب آن را صفر نکند.
@@ -364,8 +423,8 @@ def main():
         except Exception as e:
             print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
 
-        # مکث کوتاه بین کانال‌ها برای فشار نیامدن به ایتا
-        time.sleep(1.5)
+        # مکث بین کانال‌ها برای فشار نیامدن به ایتا (۲.۵ ثانیه طبق توصیهٔ نرخ درخواست)
+        time.sleep(2.5)
 
     print("اجرای نبض زنده پایان یافت.", flush=True)
 
