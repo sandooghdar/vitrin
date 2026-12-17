@@ -152,6 +152,12 @@
       showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
     }
 
+    function isDefaultAvatar(url) {
+      if (!url) return true;
+      const u = String(url).toLowerCase();
+      return u.includes('e_logo.png') || u.includes('eitaa_logo') || u.includes('/img/logo') || u.includes('default');
+    }
+
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
@@ -182,7 +188,7 @@
         item.dataset.cat = ch.category || 'news';
         item.style.animationDelay = (i * 0.05) + 's';
 
-        const avatarInner = ch.avatar_url
+        const avatarInner = ch.avatar_url && !isDefaultAvatar(ch.avatar_url)
           ? `<img src="${escapeHtml(ch.avatar_url)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${escapeHtml(ch.avatar_char || ch.name.slice(0, 1))}'">`
           : escapeHtml(ch.avatar_char || ch.name.slice(0, 1));
 

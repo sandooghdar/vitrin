@@ -190,6 +190,36 @@ def extract_views(html: str):
     return []
 
 
+def is_default_avatar(url) -> bool:
+    """تشخیص لوگوی پیش‌فرض خود ایتا (e_logo.png) و هر تصویر عمومی دیگر.
+    نام واقعی لوگوی پیش‌فرض e_logo.png است و کلمه‌های eitaa_logo یا default را ندارد؛
+    برای همین باید جداگانه چک شود (اشتباه ثبت‌شده در جدول، اسکرین‌شات ۱۷ آذر)."""
+    if not url:
+        return True
+    u = str(url).lower()
+    return (
+        "e_logo.png" in u
+        or "eitaa_logo" in u
+        or "/img/logo" in u
+        or "default" in u
+    )
+
+
+def normalize_url(url):
+    """پاک‌سازی آدرس لوگو: پیش‌فرض ایتا → None، مسیر نسبی → کامل با دامنه.
+    اگر بعد از پاک‌سازی آدرس کامل http نبود، None برمی‌گردد."""
+    if not url:
+        return None
+    url = str(url).strip()
+    if is_default_avatar(url):
+        return None
+    if url.startswith("/"):
+        url = "https://eitaa.com" + url
+    if not url.startswith("http"):
+        return None
+    return url
+
+
 def extract_avatar_url(html: str):
     """استخراج لوگوی کانال از HTML صفحهٔ وب ایتا.
     اول og:image (اگر تصویر اختصاصی کانال باشد، نه لوگوی پیش‌فرض ایتا)،
@@ -199,9 +229,8 @@ def extract_avatar_url(html: str):
     if not m:
         m = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', html, re.I)
     if m:
-        url = m.group(1).strip()
-        # فیلتر لوگوی پیش‌فرض خود ایتا
-        if "eitaa_logo" not in url and "default" not in url.lower():
+        url = normalize_url(m.group(1))
+        if url:
             return url
 
     # ۲) تصویر پروفایل کانال در ساختار وب ایتا (کلاس‌های etme_/tgme_)
@@ -216,7 +245,7 @@ def extract_avatar_url(html: str):
             html, re.I,
         )
     if m:
-        return m.group(1).strip()
+        return normalize_url(m.group(1))
 
     return None
 
@@ -287,8 +316,9 @@ def main():
         views_avg = int(round(sum(views_list) / len(views_list))) if views_list else 0
         last_post_at = latest_time.isoformat() if latest_time else None
 
-        # ۳) تعداد اعضای واقعی از صفحه کانال
+        # ۳) تعداد اعضای واقعی از صفحه کانال (+ فیلد image_url برای لوگو)
         member_count = to_int(ch.get("member_count")) or 0
+        info = None
         try:
             info = Eitaa.get_info(username)
             if isinstance(info, dict):
@@ -311,16 +341,22 @@ def main():
         else:
             views_note = "بازدید واقعی خوانده نشد؛ views_avg دست نخورد"
 
-        # ۴) لوگوی کانال از همان HTML صفحهٔ وب (بدون درخواست اضافه به ایتا)
+        # ۴) لوگوی کانال: اول image_url از get_info (بدون درخواست اضافه)، بعد HTML صفحهٔ وب
         avatar_note = "لوگو خوانده نشد؛ avatar_char می‌ماند"
-        if page_html:
+        avatar_url = None
+        if isinstance(info, dict):
+            avatar_url = normalize_url(info.get("image_url"))
+            if avatar_url:
+                avatar_note = "لوگوی کانال ثبت شد (از get_info)"
+        if not avatar_url and page_html:
             try:
                 avatar_url = extract_avatar_url(page_html)
                 if avatar_url:
-                    payload["avatar_url"] = avatar_url
-                    avatar_note = "لوگوی کانال ثبت شد"
+                    avatar_note = "لوگوی کانال ثبت شد (از HTML)"
             except Exception as e:
                 print(f"   ⚠ خطا در استخراج لوگو برای {username}: {e}", flush=True)
+        if avatar_url:
+            payload["avatar_url"] = avatar_url
 
         try:
             patch_channel(ch["id"], payload)
