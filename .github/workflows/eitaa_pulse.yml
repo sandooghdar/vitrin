@@ -3,7 +3,7 @@ name: به‌روزرسانی نبض زنده کانال‌ها
 on:
   schedule:
     # هر ۶ ساعت یک بار
-    - cron: '0 */6 * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 
 jobs:

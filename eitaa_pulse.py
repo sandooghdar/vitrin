@@ -1,11 +1,13 @@
-"""نبض زنده ویترین: خواندن بازدید و تازگی پست‌ها، تعداد اعضای واقعی، لوگو،
+"""نبض زنده ویترین: خواندن تازگی پست‌ها، تعداد اعضای واقعی، لوگو،
 نام تمیز، بیوگرافی واقعی و تیک تأیید ایتا برای هر کانال و ثبت آن‌ها در جدول
 channels آریانت. هر ۶ ساعت با گیت‌هاب اکشنز اجرا می‌شود.
 
-بازدیدها مستقیم از HTML صفحهٔ وب کانال ایتا خوانده می‌شوند، چون کتابخانهٔ
-EitaaPyKit برای همهٔ پست‌ها مقدار '1' برمی‌گرداند (مشاهده‌شده در لاگ اجرا).
+زمان آخرین پست از HTML صفحهٔ وب کانال (تگ time) خوانده می‌شود؛ چون
+Eitaa.get_latest_messages روی پست‌های بدون متن کرش می‌کند
+(خطای 'NoneType' object has no attribute 'get_text' برای bibi_moon، لاگ ۱۸ آذر).
 نام، بیوگرافی، لوگو، اعضا و تیک ایتا از همان یک فراخوانی Eitaa.get_info
-می‌آیند؛ اگر خطا داد یا فیلدی خالی بود، fallback از HTML صفحهٔ وب خوانده می‌شود."""
+می‌آیند؛ اگر خطا داد یا فیلدی خالی بود، fallback از HTML صفحهٔ وب خوانده می‌شود.
+بازدید پست‌ها از وب ایتا خواندنی نیست (همیشه ۰ یا ۱) و از کد حذف شد."""
 
 import os
 import re
@@ -36,13 +38,6 @@ HEADERS = {
 
 WEB_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
-    "Accept-Language": "fa,en;q=0.9",
-}
-
-# خزنده‌های جستجو در اسنیپت‌ها بازدید واقعی را می‌بینند؛ ایتا ممکن است عدد واقعی
-# را فقط به ربات‌ها بدهد. این هدر اول امتحان می‌شود.
-GOOGLEBOT_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
     "Accept-Language": "fa,en;q=0.9",
 }
 
@@ -140,7 +135,7 @@ def request_with_retry(method, url, retries=4, backoff=5, timeout=(10, 45), head
 
 
 def get_channels():
-    url = f"{ARIANET_URL}/channels?select=id,name,link,member_count,views_avg,last_post_at"
+    url = f"{ARIANET_URL}/channels?select=id,name,link,member_count,last_post_at"
     print(f"→ دریافت لیست کانال‌ها از آریانت: {url}", flush=True)
     res = request_with_retry("GET", url)
     data = res.json()
@@ -151,45 +146,6 @@ def get_channels():
 def patch_channel(channel_id: int, payload: dict):
     url = f"{ARIANET_URL}/channels?id=eq.{channel_id}"
     request_with_retry("PATCH", url, json=payload)
-
-
-def debug_html_snippet(html: str):
-    """در صورت نبود بازدید، تکه‌ای از HTML را چاپ می‌کند تا ساختار واقعی دیده شود"""
-    idx = html.find("مشاهده")
-    if idx == -1:
-        idx = html.find("views")
-    if idx == -1:
-        idx = html.find("tgme_widget_message")
-    if idx == -1:
-        idx = 0
-    snippet = html[max(0, idx - 200): idx + 500].replace("\n", " ")
-    print(f"   [دیباگ HTML]: {snippet[:600]}", flush=True)
-
-
-def extract_views(html: str):
-    """استخراج بازدیدها از HTML صفحه با سه الگو، به ترتیب اولویت"""
-    # الگوی ۱: عنصر بازدید به سبک tgme (پیش‌نمایش وب ایتا از تلگرام الگو گرفته)
-    raw = re.findall(r'tgme_widget_message_views[^>]*>\s*([^<]+?)\s*<', html)
-    if raw:
-        print(f"   [دیباگ] مقادیر خام عنصر views: {raw[:10]}", flush=True)
-        return [v for v in (to_int(x) for x in raw) if v is not None]
-
-    # الگوی ۲: متن «N مشاهده» یا «N بازدید» در خود صفحه
-    raw = re.findall(
-        r'([0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?\s*(?:هزار|میلیون|[KkMm])?)\s*(?:مشاهده|بازدید|view)',
-        html,
-    )
-    if raw:
-        print(f"   [دیباگ] مقادیر خام الگوی متنی: {raw[:10]}", flush=True)
-        return [v for v in (to_int(x) for x in raw) if v is not None]
-
-    # الگوی ۳: ویژگی data-view یا data-views
-    raw = re.findall(r'data-views?="([^"]+)"', html)
-    if raw:
-        print(f"   [دیباگ] مقادیر خام data-views: {raw[:10]}", flush=True)
-        return [v for v in (to_int(x) for x in raw) if v is not None]
-
-    return []
 
 
 def is_default_avatar(url) -> bool:
@@ -282,34 +238,31 @@ def clean_name(raw: str) -> str:
 GENERIC_DESC = "پیام‌رسان ایرانی ایتا"  # توضیح عمومی سایت؛ بیوگرافی واقعی نیست
 
 
-def scrape_views_from_web(username: str):
-    """خواندن مستقیم صفحهٔ وب کانال ایتا برای استخراج بازدید واقعی هر پست.
-    اول با User-Agent گوگل‌بات، بعد با مرورگر موبایل امتحان می‌شود.
-    خروجی: (فهرست بازدیدها، آخرین HTML گرفته‌شده) — HTML برای استخراج لوگو هم می‌ماند."""
+def fetch_page_html(username: str) -> str:
+    """یک بار دریافت HTML صفحهٔ وب کانال ایتا با هدر مرورگر موبایل.
+    این HTML برای زمان آخرین پست، لوگو و fallback نام/بیوگرافی استفاده می‌شود.
+    بازدید پست‌ها از این صفحه خواندنی نیست (همیشه ۰ یا ۱) و دیگر استخراج نمی‌شود."""
     url = f"https://eitaa.com/{username}"
-    best = []
-    last_html = ""
+    print(f"   🌐 دریافت صفحه وب کانال: {url}", flush=True)
+    res = request_with_retry("GET", url, headers=WEB_HEADERS, timeout=(10, 30))
+    return res.text
 
-    for label, headers in (("گوگل‌بات", GOOGLEBOT_HEADERS), ("مرورگر موبایل", WEB_HEADERS)):
-        try:
-            print(f"   🌐 دریافت صفحه وب کانال ({label}): {url}", flush=True)
-            res = request_with_retry("GET", url, headers=headers, timeout=(10, 30))
-        except Exception as e:
-            print(f"   ⚠ خطا در دریافت HTML با {label}: {e}", flush=True)
-            continue
-        html = res.text
-        last_html = html
-        views = extract_views(html)
-        print(f"   🔎 [{label}] بازدیدهای استخراج‌شده: {views[:10]}", flush=True)
-        if any(v > 1 for v in views):
-            return views
-        if len(views) > len(best):
-            best = views
 
-    # هیچ‌کدام عدد واقعی نداد: تکه‌ای از HTML را چاپ کن تا ساختار واقعی دیده شود
-    if last_html:
-        debug_html_snippet(last_html)
-    return best, last_html
+def extract_last_post_time(html: str):
+    """زمان آخرین پست از HTML صفحهٔ وب کانال (تگ time با صفت datetime).
+    جایگزین Eitaa.get_latest_messages که روی پست‌های بدون متن کرش می‌کند."""
+    candidates = []
+    for m in re.finditer(r'<time[^>]+datetime=["\']([^"\']+)["\']', html, re.I):
+        dt = parse_time(m.group(1))
+        if dt:
+            candidates.append(dt)
+    if not candidates:
+        # fallback: صفت datetime در هر تگ دیگری (اگر ساختار صفحه تغییر کند)
+        for m in re.finditer(r'datetime=["\']([^"\']+)["\']', html, re.I):
+            dt = parse_time(m.group(1))
+            if dt:
+                candidates.append(dt)
+    return max(candidates) if candidates else None
 
 
 def main():
@@ -325,27 +278,22 @@ def main():
 
         print(f"🔍 بررسی نبض کانال: {name} (@{username})", flush=True)
 
-        # ۱) بازدیدها را مستقیم از HTML صفحهٔ وب می‌خوانیم (HTML برای لوگو هم نگه داشته می‌شود)
-        views_list = []
+        # ۱) HTML صفحهٔ وب کانال: برای زمان آخرین پست، لوگو و fallback نام/بیو
         page_html = ""
         try:
-            views_list, page_html = scrape_views_from_web(username)
+            page_html = fetch_page_html(username)
         except Exception as e:
             print(f"   ⚠ خطا در دریافت HTML وب برای {username}: {e}", flush=True)
 
-        # ۲) زمان آخرین پست از EitaaPyKit (که درست کار می‌کند)
+        # ۲) زمان آخرین پست از HTML (تگ time)؛ بدون وابستگی به get_latest_messages
+        # که روی پست‌های بدون متن کرش می‌کند (خطای bibi_moon در لاگ ۱۸ آذر)
         latest_time = None
-        try:
-            messages = Eitaa.get_latest_messages(username) or []
-            for msg in messages[:10]:
-                if isinstance(msg, dict):
-                    dt = parse_time(msg.get("iso_time") or msg.get("time"))
-                    if dt and (latest_time is None or dt > latest_time):
-                        latest_time = dt
-        except Exception as e:
-            print(f"   ⚠ خطا در get_latest_messages برای {username}: {e}", flush=True)
+        if page_html:
+            try:
+                latest_time = extract_last_post_time(page_html)
+            except Exception as e:
+                print(f"   ⚠ خطا در استخراج زمان آخرین پست برای {username}: {e}", flush=True)
 
-        views_avg = int(round(sum(views_list) / len(views_list))) if views_list else 0
         last_post_at = latest_time.isoformat() if latest_time else None
 
         # ۳) مشخصات کامل کانال از get_info: اعضا، نام، بیوگرافی، تیک ایتا
@@ -358,6 +306,11 @@ def main():
         try:
             info = Eitaa.get_info(username)
             if isinstance(info, dict):
+                print(
+                    f"   [دیباگ get_info] name={info.get('name')!r} | "
+                    f"users={info.get('users')!r} | is_verified={info.get('is_verified')!r}",
+                    flush=True,
+                )
                 users = to_int(info.get("users"))
                 if users is not None:
                     member_count = users
@@ -391,14 +344,6 @@ def main():
             payload["description"] = info_desc
         if info_verified is not None:
             payload["eitaa_verified"] = info_verified
-        # views_avg فقط وقتی نوشته می‌شود که عدد واقعی (بزرگ‌تر از جای‌نگهدار ۱)
-        # خوانده شده باشد؛ وگرنه مقدار قبلی جدول دست‌نخورده می‌ماند تا اگر روزی
-        # از داخل ایران دادهٔ واقعی ثبت شد، اجرای گیت‌هاب آن را صفر نکند.
-        if any(v > 1 for v in views_list):
-            payload["views_avg"] = views_avg
-            views_note = f"میانگین بازدید: {views_avg}"
-        else:
-            views_note = "بازدید واقعی خوانده نشد؛ views_avg دست نخورد"
 
         # ۴) لوگوی کانال: اول image_url از get_info (بدون درخواست اضافه)، بعد HTML صفحهٔ وب
         avatar_note = "لوگو خوانده نشد؛ avatar_char می‌ماند"
@@ -419,7 +364,7 @@ def main():
 
         try:
             patch_channel(ch["id"], payload)
-            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | {views_note} | {avatar_note} | آخرین پست: {last_post_at}", flush=True)
+            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | {avatar_note} | آخرین پست: {last_post_at}", flush=True)
         except Exception as e:
             print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
 
