@@ -17,7 +17,12 @@
 // بدون این Secret، تابع ناشناس کار می‌کند (رفتار فعلی).
 //
 // سهمیهٔ رایگان آریانت: ۵۰۰ اجرا در ماه (اجرای هر ۶ ساعت = ۱۲۰ اجرا)، ۶۰ ثانیه و ۱۲۸MB در هر اجرا.
-// توجه: هر بار فراخوانی ?username=... (فرم هوشمند ثبت) هم یکی از ۵۰۰ اجرا را مصرف می‌کند.
+//
+// ⛔ تصمیم ۱۷ آذر ۱۴۰۵: حالت‌های پرس‌وجو (?username=...) و نوسازی (?refresh=...) حذف شدند.
+// دلیل: هر فراخوانی یکی از ۵۰۰ اجرای ماهانه را مصرف می‌کرد و پر کردن دستی فرم کافی است.
+// ریشه‌یابی هم انجام شد: صفحهٔ عمومی eitaa.com بیوگرافی کانال را در تگ‌های متا نمی‌دهد
+// (og:description متن عمومی خود سایت است)، پس «دریافت خودکار بیو» اصلاً با این مسیر شدنی نبود.
+// فقط نبض زمان‌بندی‌شده باقی مانده است.
 
 const UA = "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
@@ -86,147 +91,7 @@ async function fetchWithTimeout(url, options = {}, ms = 20000) {
   return fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
 }
 
-// ── حالت پرس‌وجو (برای فرم هوشمند ثبت کانال) ──
-// فراخوانی با ?username=<نام کاربری> → فقط اطلاعات عمومی کانال را JSON برمی‌گرداند
-// و هیچ چیزی در دیتابیس نمی‌نویسد. رفتار زمان‌بندی‌شده (بدون پارامتر) دست‌نخورده می‌ماند.
-const CORS_HEADERS = {
-  "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
-};
-
-function metaContent(html: string, prop: string): string {
-  let m = html.match(
-    new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']*)["']`, "i"),
-  );
-  if (m) return m[1];
-  m = html.match(
-    new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${prop}["']`, "i"),
-  );
-  return m ? m[1] : "";
-}
-
-function extractMemberCount(html: string): number | null {
-  const raw: string[] = [];
-  let m;
-  const re = /([۰-۹0-9][۰-۹0-9.,٫\s]*(?:هزار|میلیون|[KkMm])?)\s*(?:عضو|members?|subscribers?)/gi;
-  while ((m = re.exec(html)) !== null) raw.push(m[1]);
-  const nums = raw.map(toInt).filter((v) => v !== null && v > 0);
-  return nums.length ? Math.max(...nums) : null;
-}
-
-async function lookupChannel(username: string): Promise<Response> {
-  try {
-    const res = await fetchWithTimeout(`https://eitaa.com/${username}`, {
-      headers: { "User-Agent": UA, "Accept-Language": "fa,en;q=0.9" },
-    });
-    if (!res.ok) {
-      return new Response(JSON.stringify({
-        ok: false,
-        error: `کانال در ایتا پیدا نشد (HTTP ${res.status})`,
-      }), { status: 404, headers: CORS_HEADERS });
-    }
-    const html = await res.text();
-    let name = metaContent(html, "og:title") || html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() || "";
-    // پیشوند/پسوند عمومی «ایتا -» را از نام کانال حذف کن
-    name = name
-      .replace(/^\s*(?:ایتا|Eitaa)\s*[-–—|:]\s*/i, "")
-      .replace(/\s*[-–—|:]\s*(?:ایتا|Eitaa)\s*$/i, "")
-      .trim();
-    const rawDesc = metaContent(html, "og:description") || "";
-    // توضیح عمومی خودِ سایت ایتا بیوگرافی کانال نیست؛ آن را برنگردان
-    const GENERIC_DESC = /^(?:پیام\s*رسان.*ایتا.*|Eitaa|ایتا|eitaa\.com)$/i;
-    const description =
-      rawDesc.trim().length >= 10 && !GENERIC_DESC.test(rawDesc.trim()) ? rawDesc : null;
-    const avatar = metaContent(html, "og:image");
-    const memberCount = extractMemberCount(html);
-    return new Response(JSON.stringify({
-      ok: true,
-      username,
-      name: name || null,
-      description: description || null,
-      avatar_url: avatar || null,
-      member_count: memberCount,
-      note: memberCount === null ? "تعداد عضو در صفحهٔ عمومی پیدا نشد؛ نبض زنده بعداً پرش می‌کند" : undefined,
-    }), { headers: CORS_HEADERS });
-  } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: String(e) }), {
-      status: 502, headers: CORS_HEADERS,
-    });
-  }
-}
-
-// حالت نوسازی: ?refresh=<username> → بلافاصله بعد از ثبت کانال، member_count را از
-// صفحهٔ عمومی می‌خواند و در دیتابیس می‌نویسد (نبض زندهٔ هر ۶ ساعت بقیهٔ فیلدها را پر می‌کند)
-async function refreshChannel(username: string, REST: string, KEY: string): Promise<Response> {
-  try {
-    const res = await fetchWithTimeout(`https://eitaa.com/${username}`, {
-      headers: { "User-Agent": UA, "Accept-Language": "fa,en;q=0.9" },
-    });
-    if (!res.ok) {
-      return new Response(JSON.stringify({ ok: false, error: `HTTP ${res.status}` }), {
-        status: 404, headers: CORS_HEADERS,
-      });
-    }
-    const html = await res.text();
-    const memberCount = extractMemberCount(html);
-    if (memberCount === null) {
-      return new Response(JSON.stringify({
-        ok: true,
-        updated: false,
-        note: "تعداد عضو در صفحهٔ عمومی نبود؛ نبض زندهٔ هر ۶ ساعت پرش می‌کند",
-      }), { headers: CORS_HEADERS });
-    }
-    const patch = await fetchWithTimeout(
-      `${REST}/channels?link=ilike.*${encodeURIComponent(username)}*`,
-      {
-        method: "PATCH",
-        headers: {
-          apikey: KEY,
-          Authorization: `Bearer ${KEY}`,
-          "Content-Type": "application/json",
-          Prefer: "return=representation",
-        },
-        body: JSON.stringify({ member_count: memberCount }),
-      },
-    );
-    return new Response(
-      JSON.stringify({ ok: patch.ok, updated: patch.ok, member_count: memberCount }),
-      { status: patch.ok ? 200 : 502, headers: CORS_HEADERS },
-    );
-  } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: String(e) }), {
-      status: 502, headers: CORS_HEADERS,
-    });
-  }
-}
-
 Deno.serve(async (req) => {
-  // پیش‌فراخوانی CORS برای مرورگر
-  if (req.method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization",
-      },
-    });
-  }
-
-  // حالت پرس‌وجو: ?username=... → فقط خواندن اطلاعات عمومی، بدون نوشتن در دیتابیس
-  const lookupUser = (new URL(req.url).searchParams.get("username") || "")
-    .replace(/^@/, "").trim();
-  if (lookupUser) return lookupChannel(lookupUser);
-
-  // حالت نوسازی: بلافاصله بعد از ثبت کانال از فرانت‌اند صدا زده می‌شود
-  const refreshUser = (new URL(req.url).searchParams.get("refresh") || "")
-    .replace(/^@/, "").trim();
-  if (refreshUser) {
-    const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
-    const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
-    return refreshChannel(refreshUser, REST, KEY);
-  }
-
   const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
   const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
   const COOKIE = (Deno.env.get("EITAA_COOKIE") || "").trim();

@@ -104,7 +104,7 @@
         <div class="field" id="f-link">
           <label for="link">لینک کانال</label>
           <input type="url" id="link" placeholder="https://eitaa.com/yourchannel" required>
-          <div class="hint" id="lookupHint"></div>
+          <div class="hint">آدرس کانالت در ایتا؛ مثلاً eitaa.com/yourchannel</div>
           <div class="err">لینک معتبر وارد کن (با https://).</div>
         </div>
 
@@ -179,67 +179,8 @@
       document.getElementById(id).classList.toggle('invalid', invalid);
     }
 
-    // ===== فرم هوشمند: گرفتن خودکار نام و توضیح از ایتا =====
-    const PULSE_URL = (window.APP_CONFIG.PULSE_FUNCTION_URL || '').replace(/\/+$/, '');
-    const linkInput = document.getElementById('link');
-    const lookupHint = document.getElementById('lookupHint');
-    let lookupTimer = null;
-    let lastLookupUser = '';
-
-    function usernameFromLink(v) {
-      const m = String(v).match(/eitaa\.com\/([^/?#]+)/);
-      if (!m) return '';
-      const u = m[1].replace(/^@/, '');
-      return ['', 'joinchat', 's'].includes(u.toLowerCase()) ? '' : u;
-    }
-
-    async function lookupChannel(u) {
-      lookupHint.textContent = 'در حال دریافت اطلاعات کانال از ایتا...';
-      try {
-        const res = await fetch(`${PULSE_URL}?username=${encodeURIComponent(u)}`, {
-          headers: {
-            'apikey': window.APP_CONFIG.ANON_KEY,
-            'Authorization': `Bearer ${window.APP_CONFIG.ANON_KEY}`,
-          },
-        });
-        if (!res.ok) {
-          const err = new Error('HTTP ' + res.status);
-          err.status = res.status;
-          throw err;
-        }
-        const j = await res.json();
-        if (!j.ok) throw new Error(j.error || 'خطا');
-
-        const nameEl = document.getElementById('name');
-        if (j.name && !nameEl.value.trim()) nameEl.value = j.name.slice(0, 40);
-        if (j.description && !description.value.trim()) {
-          description.value = j.description.slice(0, 200);
-          description.dispatchEvent(new Event('input'));
-        }
-
-        let msg = 'اطلاعات از ایتا گرفته شد؛ می‌توانی ویرایشش کنی.';
-        if (j.member_count) msg = `اطلاعات گرفته شد؛ حدود ${toFa(j.member_count.toLocaleString('en-US'))} عضو. تعداد عضو را خود سیستم هر ۶ ساعت به‌روز می‌کند.`;
-        else if (j.note) msg = 'نام و توضیح گرفته شد. تعداد عضو بعد از ثبت، خودکار به‌روز می‌شود.';
-        lookupHint.textContent = '✓ ' + msg;
-      } catch (e) {
-        let msg = 'دریافت خودکار ممکن نشد (احتمالاً تابع هنوز با کد جدید Deploy نشده)؛ فیلدها را خودت پر کن.';
-        if (e.status === 401) msg = 'خطای ۴۰۱: تابع احراز هویت را نپذیرفت؛ verify_jwt تابع را در پنل آریانت خاموش کنید.';
-        else if (e.status === 404) msg = 'این کانال در ایتا پیدا نشد؛ لینک را بررسی کن.';
-        else if (e.status) msg = `خطای ${toFa(String(e.status))} از تابع؛ فیلدها را خودت پر کن.`;
-        lookupHint.textContent = msg;
-      }
-    }
-
-    linkInput.addEventListener('input', () => {
-      if (!PULSE_URL) return;
-      clearTimeout(lookupTimer);
-      const u = usernameFromLink(linkInput.value);
-      if (!u || u === lastLookupUser) return;
-      lookupTimer = setTimeout(() => {
-        lastLookupUser = u;
-        lookupChannel(u);
-      }, 900);
-    });
+    // توجه: «دریافت خودکار» حذف شد (۱۷ آذر ۱۴۰۵) — هم سهمیهٔ ۵۰۰ اجرای ماهانهٔ آریانت را
+    // می‌سوزاند و هم صفحهٔ عمومی eitaa.com بیوگرافی واقعی کانال را نمی‌دهد. پر کردن دستی است.
 
     function validate() {
       let ok = true;
@@ -294,20 +235,6 @@
         formSection.style.display = 'none';
         successBox.classList.add('show');
         window.scrollTo({ top: 0, behavior: 'smooth' });
-
-        // نوسازی فوری: تعداد عضو کانال تازه‌ثبت‌شده همین حالا از ایتا گرفته و نوشته می‌شود
-        const lu = usernameFromLink(data.link);
-        if (PULSE_URL && lu) {
-          try {
-            fetch(`${PULSE_URL}?refresh=${encodeURIComponent(lu)}`, {
-              headers: {
-                'apikey': window.APP_CONFIG.ANON_KEY,
-                'Authorization': `Bearer ${window.APP_CONFIG.ANON_KEY}`,
-              },
-              keepalive: true,
-            }).catch(() => {});
-          } catch (_) {}
-        }
       } catch (err) {
         console.error(err);
         showToast('خطا در ارسال. دوباره تلاش کن.');
