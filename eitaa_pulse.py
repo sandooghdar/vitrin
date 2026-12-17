@@ -1,8 +1,9 @@
-"""نبض زنده ویترین: خواندن بازدید و تازگی پست‌ها و تعداد اعضای واقعی هر کانال
+"""نبض زنده ویترین: خواندن بازدید و تازگی پست‌ها، تعداد اعضای واقعی و لوگوی هر کانال
 و ثبت آن‌ها در جدول channels آریانت. هر ۶ ساعت با گیت‌هاب اکشنز اجرا می‌شود.
 
 بازدیدها مستقیم از HTML صفحهٔ وب کانال ایتا خوانده می‌شوند، چون کتابخانهٔ
-EitaaPyKit برای همهٔ پست‌ها مقدار '1' برمی‌گرداند (مشاهده‌شده در لاگ اجرا)."""
+EitaaPyKit برای همهٔ پست‌ها مقدار '1' برمی‌گرداند (مشاهده‌شده در لاگ اجرا).
+لوگوی کانال هم از همان HTML (تگ og:image یا تصویر پروفایل) استخراج می‌شود."""
 
 import os
 import re
@@ -189,9 +190,41 @@ def extract_views(html: str):
     return []
 
 
+def extract_avatar_url(html: str):
+    """استخراج لوگوی کانال از HTML صفحهٔ وب ایتا.
+    اول og:image (اگر تصویر اختصاصی کانال باشد، نه لوگوی پیش‌فرض ایتا)،
+    بعد تصویر پروفایل در ساختار وب ایتا. اگر هیچ‌کدام نبود None برمی‌گردد."""
+    # ۱) og:image
+    m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', html, re.I)
+    if not m:
+        m = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', html, re.I)
+    if m:
+        url = m.group(1).strip()
+        # فیلتر لوگوی پیش‌فرض خود ایتا
+        if "eitaa_logo" not in url and "default" not in url.lower():
+            return url
+
+    # ۲) تصویر پروفایل کانال در ساختار وب ایتا (کلاس‌های etme_/tgme_)
+    m = re.search(
+        r'<img[^>]+class=["\'][^"\']*(?:etme_page_photo_image|tgme_page_photo_image)[^"\']*["\'][^>]+src=["\']([^"\']+)["\']',
+        html, re.I,
+    )
+    if not m:
+        # ترتیب برعکس ویژگی‌ها: src قبل از class
+        m = re.search(
+            r'<img[^>]+src=["\']([^"\']+)["\'][^>]+class=["\'][^"\']*(?:etme_page_photo_image|tgme_page_photo_image)[^"\']*["\']',
+            html, re.I,
+        )
+    if m:
+        return m.group(1).strip()
+
+    return None
+
+
 def scrape_views_from_web(username: str):
     """خواندن مستقیم صفحهٔ وب کانال ایتا برای استخراج بازدید واقعی هر پست.
-    اول با User-Agent گوگل‌بات، بعد با مرورگر موبایل امتحان می‌شود."""
+    اول با User-Agent گوگل‌بات، بعد با مرورگر موبایل امتحان می‌شود.
+    خروجی: (فهرست بازدیدها، آخرین HTML گرفته‌شده) — HTML برای استخراج لوگو هم می‌ماند."""
     url = f"https://eitaa.com/{username}"
     best = []
     last_html = ""
@@ -215,7 +248,7 @@ def scrape_views_from_web(username: str):
     # هیچ‌کدام عدد واقعی نداد: تکه‌ای از HTML را چاپ کن تا ساختار واقعی دیده شود
     if last_html:
         debug_html_snippet(last_html)
-    return best
+    return best, last_html
 
 
 def main():
@@ -231,10 +264,11 @@ def main():
 
         print(f"🔍 بررسی نبض کانال: {name} (@{username})", flush=True)
 
-        # ۱) بازدیدها را مستقیم از HTML صفحهٔ وب می‌خوانیم
+        # ۱) بازدیدها را مستقیم از HTML صفحهٔ وب می‌خوانیم (HTML برای لوگو هم نگه داشته می‌شود)
         views_list = []
+        page_html = ""
         try:
-            views_list = scrape_views_from_web(username)
+            views_list, page_html = scrape_views_from_web(username)
         except Exception as e:
             print(f"   ⚠ خطا در دریافت HTML وب برای {username}: {e}", flush=True)
 
@@ -277,9 +311,20 @@ def main():
         else:
             views_note = "بازدید واقعی خوانده نشد؛ views_avg دست نخورد"
 
+        # ۴) لوگوی کانال از همان HTML صفحهٔ وب (بدون درخواست اضافه به ایتا)
+        avatar_note = "لوگو خوانده نشد؛ avatar_char می‌ماند"
+        if page_html:
+            try:
+                avatar_url = extract_avatar_url(page_html)
+                if avatar_url:
+                    payload["avatar_url"] = avatar_url
+                    avatar_note = "لوگوی کانال ثبت شد"
+            except Exception as e:
+                print(f"   ⚠ خطا در استخراج لوگو برای {username}: {e}", flush=True)
+
         try:
             patch_channel(ch["id"], payload)
-            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | {views_note} | آخرین پست: {last_post_at}", flush=True)
+            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | {views_note} | {avatar_note} | آخرین پست: {last_post_at}", flush=True)
         except Exception as e:
             print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
 

@@ -14,14 +14,14 @@
   <style>
     html, body { overflow-x: hidden; }
 
-    /* نماد برند ویترینم در گوشهٔ کارت‌ها: لینک به کانال رسمی */
+    /* نماد برند ویترینم (سایه‌بان ویترین) در فوتر کارت، کنار دکمه‌ها: لینک به کانال رسمی */
     .brand-badge {
-      position: absolute; top: 9px; inset-inline-start: 10px;
-      width: 19px; height: 19px;
-      color: var(--muted); opacity: .4;
+      width: 18px; height: 18px; flex-shrink: 0;
+      margin-inline-start: auto; /* در RTL می‌رود سمت چپِ انتهای فوتر */
+      color: var(--muted); opacity: .45;
       transition: opacity .15s;
     }
-    .brand-badge:hover { opacity: .95; }
+    .brand-badge:hover, .brand-badge:active { opacity: 1; }
     .brand-badge svg { width: 100%; height: 100%; display: block; }
 
     /* ====== عرشه بالای خانه ====== */
@@ -583,8 +583,8 @@
         card.dataset.votes = ch.votes || 0;
         card.dataset.isnew = isNew(ch) ? '1' : '0';
 
-        const avatarInner = ch.avatarUrl
-          ? `<img src="${escapeHtml(ch.avatarUrl)}" alt="">`
+        const avatarInner = ch.avatar_url
+          ? `<img src="${escapeHtml(ch.avatar_url)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${escapeHtml(ch.avatar_char || ch.name.slice(0, 1))}'">`
           : escapeHtml(ch.avatar_char || ch.name.slice(0, 1));
 
         const voted = Store.hasVotedToday(ch.id);
@@ -593,9 +593,6 @@
           ${isWinner ? `<span class="winner-badge" title="برنده امروز">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 18h20v2H2zm0-2l3-9 4 5 3-7 3 7 4-5 3 9z"/></svg>
           </span>` : ''}
-          <a class="brand-badge" href="https://eitaa.com/vitrinam" target="_blank" rel="noopener" title="ویترینم" aria-label="ویترینم">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1.3 5.6 4.1 8.4 9.7 9.7-5.6 1.3-8.4 4.1-9.7 9.7-1.3-5.6-4.1-8.4-9.7-9.7C7.9 10.4 10.7 7.6 12 2z"/></svg>
-          </a>
           <header class="card__head">
             <div class="card__avatar">${avatarInner}</div>
             <div class="card__id">
@@ -613,6 +610,13 @@
               <span class="count">${toFa(ch.votes || 0)}</span>
             </button>
             <a class="btn btn--view" href="go.html?id=${encodeURIComponent(ch.id)}" target="_blank" rel="noopener" title="رفتن به کانال در ایتا">مشاهده کانال${Number(ch.clicks || 0) > 0 ? ` <span class="count">${toFa(ch.clicks)}</span>` : ''}</a>
+            <a class="brand-badge" href="https://eitaa.com/vitrinam" target="_blank" rel="noopener" title="ویترینم" aria-label="ویترینم">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9h16l-1.5-4h-13L4 9z"/>
+                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/>
+                <path d="M9.5 20v-5h5v5"/>
+              </svg>
+            </a>
           </footer>
         `;
         grid.appendChild(card);
