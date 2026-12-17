@@ -55,8 +55,14 @@
       background: #fff;
       border: 1px solid rgba(0,0,0,.18);
       border-radius: 4px;
-      font-size: 12px; line-height: 1;
       box-shadow: inset 0 0 4px rgba(0,0,0,.10);
+    }
+    /* نمادهای مینیمال حک‌شده روی وجه‌ها: خطی، بدون پس‌زمینه، مرتبط با دسته‌های ویترینم */
+    .dice-face svg {
+      width: 12px; height: 12px;
+      fill: none; stroke: #1A1D23; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round;
+      filter: drop-shadow(0 1px 0 rgba(255,255,255,.85));
     }
     .dice-face--front  { transform: translateZ(10px); }
     .dice-face--back   { transform: rotateY(180deg) translateZ(10px); }
@@ -275,12 +281,12 @@
         <span class="pulse-item" id="votePill"><strong>۳</strong> رأی</span>
         <button class="dice-inline" id="randomBtn" aria-label="کانال تصادفی" title="کانال تصادفی">
           <span class="dice-cube" aria-hidden="true">
-            <span class="dice-face dice-face--front">🎲</span>
-            <span class="dice-face dice-face--back">🎯</span>
-            <span class="dice-face dice-face--right">⭐</span>
-            <span class="dice-face dice-face--left">🔥</span>
-            <span class="dice-face dice-face--top">✨</span>
-            <span class="dice-face dice-face--bottom">🏆</span>
+            <span class="dice-face dice-face--front"><svg viewBox="0 0 24 24"><path d="M12 3c1.2 5.2 3.8 7.8 9 9-5.2 1.2-7.8 3.8-9 9-1.2-5.2-3.8-7.8-9-9 5.2-1.2 7.8-3.8 9-9z"/></svg></span>
+            <span class="dice-face dice-face--back"><svg viewBox="0 0 24 24"><path d="M5.5 8h13l-1.3 11.2a1.8 1.8 0 0 1-1.8 1.6H8.6a1.8 1.8 0 0 1-1.8-1.6L5.5 8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg></span>
+            <span class="dice-face dice-face--right"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2V5z"/><path d="M11 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span>
+            <span class="dice-face dice-face--left"><svg viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z"/></svg></span>
+            <span class="dice-face dice-face--top"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5z"/><path d="M17 8h3v9a2 2 0 0 1-2 2"/><path d="M7.5 9h6M7.5 12.5h6"/></svg></span>
+            <span class="dice-face dice-face--bottom"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.17 7.17L6 21a2 2 0 0 1-2-2L10.3 10.7a6 6 0 0 1 7.17-7.17z"/></svg></span>
           </span>
         </button>
       </div>
