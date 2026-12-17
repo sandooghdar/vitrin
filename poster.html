@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>پوستر کانال — ویترینم</title>
+  <link rel="icon" type="image/svg+xml" href="vitrinam-emblem.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    .poster-wrap { padding-block: 16px 24px; }
+    .poster-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 4px; }
+    .poster-sub { font-size: 0.8125rem; color: var(--muted); margin: 0 0 20px; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block; font-size: 0.8125rem; font-weight: 600;
+      margin-bottom: 5px; color: var(--text-2);
+    }
+    .field input, .field select, .field textarea {
+      width: 100%; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 12px; font-family: inherit; font-size: 0.875rem;
+      color: var(--text); outline: none;
+    }
+    .field input, .field select { height: 42px; }
+    .field textarea { min-height: 70px; resize: vertical; line-height: 1.7; }
+    .field .hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .make-btn {
+      width: 100%; height: 46px;
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #fff; font-weight: 700; font-size: 0.9375rem;
+      border: none; border-radius: var(--radius);
+    }
+    .make-btn:active { transform: scale(0.98); }
+    .dl-btn {
+      display: none; width: 100%; height: 46px; margin-top: 12px;
+      background: var(--text); color: var(--surface);
+      font-weight: 700; font-size: 0.9375rem;
+      border: none; border-radius: var(--radius);
+      text-align: center; text-decoration: none; line-height: 46px;
+    }
+    .dl-btn.show { display: block; }
+    .canvas-box {
+      margin-top: 20px; display: none;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .canvas-box.show { display: block; }
+    .canvas-box canvas { width: 100%; height: auto; display: block; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.8125rem; color: var(--muted); margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">ویترینم <small>پوستر کانال</small></h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="container poster-wrap">
+    <a class="back-link" href="index.html">← بازگشت به ویترین</a>
+    <h2 class="poster-title">پوستر تبلیغاتی کانالت را بساز</h2>
+    <p class="poster-sub">کاملاً در همین صفحه و در گوشی تو ساخته می‌شود. پوستر را دانلود کن و در استوری، گروه‌ها و کانال‌ها بفرست.</p>
+
+    <div class="field">
+      <label for="pick">کانال خودت را انتخاب کن (اختیاری)</label>
+      <select id="pick"><option value="">انتخاب از کانال‌های ویترینم...</option></select>
+      <div class="hint">با انتخاب، نام و توضیح خودکار پر می‌شود و QR به لینک ردیاب ویترینم اشاره می‌کند (کلیک‌ها شمرده می‌شوند).</div>
+    </div>
+
+    <div class="field">
+      <label for="pname">نام کانال</label>
+      <input type="text" id="pname" maxlength="40" placeholder="مثال: فروشگاه کتاب‌های نایاب">
+    </div>
+    <div class="field">
+      <label for="pcat">دسته</label>
+      <select id="pcat"><option value="">بدون دسته</option></select>
+    </div>
+    <div class="field">
+      <label for="pdesc">توضیح کوتاه</label>
+      <textarea id="pdesc" maxlength="140" placeholder="در دو خط بگو کانالت چه چیزی ارائه می‌دهد."></textarea>
+    </div>
+    <div class="field">
+      <label for="plink">لینکی که QR به آن اشاره می‌کند</label>
+      <input type="url" id="plink" placeholder="https://eitaa.com/yourchannel">
+      <div class="hint">اگر کانالت در ویترینم ثبت شده، لینک ردیاب (go.html?id=...) بهتر است؛ کلیک‌های پوستر شمرده می‌شود.</div>
+    </div>
+
+    <button class="make-btn" id="makeBtn">ساخت پوستر</button>
+    <a class="dl-btn" id="dlBtn" download="vitrinam-poster.png">دانلود پوستر</a>
+    <div class="canvas-box" id="canvasBox"><canvas id="poster" width="1080" height="1350"></canvas></div>
+  </main>
+
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>ویترین</span></a>
+      <a class="nav-item" href="index.html#search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>کاوش</span></a>
+      <a class="nav-item nav-item--cta" href="register.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></a>
+      <a class="nav-item" href="ranking.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>رتبه‌بندی</span></a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>من</span></a>
+    </div>
+  </nav>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const pick = $('pick'), pname = $('pname'), pcat = $('pcat'),
+          pdesc = $('pdesc'), plink = $('plink'),
+          makeBtn = $('makeBtn'), dlBtn = $('dlBtn'), canvasBox = $('canvasBox');
+
+    // دسته‌ها و کانال‌ها
+    Object.entries(window.APP_CONFIG.CATEGORIES).forEach(([k, v]) => {
+      const opt = document.createElement('option');
+      opt.value = k; opt.textContent = v.label;
+      pcat.appendChild(opt);
+    });
+
+    (async function boot() {
+      try {
+        await Store.init();
+        Store.data.channels.forEach(ch => {
+          const opt = document.createElement('option');
+          opt.value = String(ch.id);
+          opt.textContent = ch.name;
+          pick.appendChild(opt);
+        });
+      } catch (_) {}
+    })();
+
+    pick.addEventListener('change', () => {
+      const ch = (Store.data.channels || []).find(c => String(c.id) === pick.value);
+      if (!ch) return;
+      pname.value = ch.name || '';
+      pcat.value = ch.category || '';
+      pdesc.value = (ch.description || '').slice(0, 140);
+      plink.value = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}go.html?id=${encodeURIComponent(ch.id)}`;
+    });
+
+    function wrapText(ctx, text, maxWidth) {
+      const words = String(text || '').split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = '';
+      for (const w of words) {
+        const t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxWidth && line) { lines.push(line); line = w; }
+        else line = t;
+      }
+      if (line) lines.push(line);
+      return lines.slice(0, 3);
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawQR(ctx, url, x, y, size) {
+      try {
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        const n = qr.getModuleCount();
+        const cell = size / n;
+        ctx.fillStyle = '#111318';
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (qr.isDark(r, c)) ctx.fillRect(x + c * cell, y + r * cell, cell + 0.5, cell + 0.5);
+          }
+        }
+      } catch (_) {
+        ctx.fillStyle = '#111318';
+        ctx.font = '24px Vazirmatn, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('QR ساخته نشد؛ لینک:', x + size / 2, y + size / 2 - 14);
+        ctx.font = '20px Vazirmatn, sans-serif';
+        ctx.fillText(url.slice(0, 40), x + size / 2, y + size / 2 + 18);
+      }
+    }
+
+    async function makePoster() {
+      const name = pname.value.trim() || 'کانال من';
+      const cat = pcat.value ? window.APP_CONFIG.CATEGORIES[pcat.value].label : '';
+      const desc = pdesc.value.trim();
+      const url = plink.value.trim() || 'https://eitaa.com/vitrinam';
+
+      makeBtn.disabled = true;
+      try { await document.fonts.ready; } catch (_) {}
+
+      const cv = $('poster');
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.textBaseline = 'alphabetic';
+      ctx.direction = 'rtl';
+
+      // پس‌زمینه
+      ctx.fillStyle = '#1A1D23';
+      ctx.fillRect(0, 0, W, H);
+
+      // آفتاب‌گیر ویترین
+      ctx.fillStyle = '#F97316';
+      ctx.fillRect(120, 80, W - 240, 52);
+      const scallop = (W - 240) / 7;
+      ctx.beginPath();
+      ctx.moveTo(120, 132);
+      for (let i = 0; i < 7; i++) ctx.arc(120 + scallop * i + scallop / 2, 132, scallop / 2, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.fill();
+
+      // قاب ویترین + جرقهٔ برند
+      ctx.strokeStyle = '#F8FAFC';
+      ctx.lineWidth = 12;
+      roundRect(ctx, W / 2 - 110, 210, 220, 200, 34);
+      ctx.stroke();
+      ctx.fillStyle = '#FBBF24';
+      ctx.beginPath();
+      ctx.moveTo(W / 2, 248);
+      ctx.bezierCurveTo(W / 2 + 14, 296, W / 2 + 38, 320, W / 2 + 86, 330);
+      ctx.bezierCurveTo(W / 2 + 38, 340, W / 2 + 14, 364, W / 2, 412);
+      ctx.bezierCurveTo(W / 2 - 14, 364, W / 2 - 38, 340, W / 2 - 86, 330);
+      ctx.bezierCurveTo(W / 2 - 38, 320, W / 2 - 14, 296, W / 2, 248);
+      ctx.fill();
+
+      // نام کانال
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '700 68px Vazirmatn, sans-serif';
+      ctx.textAlign = 'center';
+      const nameLines = wrapText(ctx, name, W - 260);
+      let ty = 560;
+      nameLines.forEach(l => { ctx.fillText(l, W / 2, ty); ty += 84; });
+
+      // نشان دسته
+      if (cat) {
+        ctx.font = '600 34px Vazirmatn, sans-serif';
+        const tw = ctx.measureText(cat).width;
+        const pw = tw + 56;
+        ctx.fillStyle = 'rgba(249,115,22,0.16)';
+        roundRect(ctx, W / 2 - pw / 2, ty - 10, pw, 58, 29);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(249,115,22,0.45)';
+        ctx.lineWidth = 2;
+        roundRect(ctx, W / 2 - pw / 2, ty - 10, pw, 58, 29);
+        ctx.stroke();
+        ctx.fillStyle = '#FDBA74';
+        ctx.fillText(cat, W / 2, ty + 30);
+        ty += 96;
+      } else {
+        ty += 24;
+      }
+
+      // توضیح
+      if (desc) {
+        ctx.fillStyle = '#CBD5E1';
+        ctx.font = '400 40px Vazirmatn, sans-serif';
+        wrapText(ctx, desc, W - 300).forEach(l => { ctx.fillText(l, W / 2, ty + 30); ty += 62; });
+      }
+
+      // کارت QR
+      const qs = 340, qx = W / 2 - qs / 2, qy = Math.max(ty + 40, 850);
+      ctx.fillStyle = '#FFFFFF';
+      roundRect(ctx, qx - 36, qy - 36, qs + 72, qs + 72, 36);
+      ctx.fill();
+      drawQR(ctx, url, qx, qy, qs);
+
+      // امضای برند
+      ctx.fillStyle = '#FBBF24';
+      ctx.font = '700 40px Vazirmatn, sans-serif';
+      ctx.fillText('ویترینم', W / 2, qy + qs + 120);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '400 30px Vazirmatn, sans-serif';
+      ctx.fillText('eitaa.com/vitrinam', W / 2, qy + qs + 168);
+
+      canvasBox.classList.add('show');
+      dlBtn.classList.add('show');
+      dlBtn.href = cv.toDataURL('image/png');
+      makeBtn.disabled = false;
+      canvasBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    makeBtn.addEventListener('click', makePoster);
+  </script>
+</body>
+</html>

@@ -4,10 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ویترین — کانال‌های ایتا</title>
+  <link rel="icon" type="image/svg+xml" href="vitrinam-emblem.svg">
+  <meta property="og:title" content="ویترینم — ویترین کانال‌های ایتا">
+  <meta property="og:description" content="کانال‌های ایتا را کشف کن، رأی بده و محبوب‌ترین‌ها را ببین.">
+  <meta property="og:image" content="https://sandooghdar.github.io/vitrin/vitrinam-emblem.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
   <link rel="stylesheet" href="style.css">
   <style>
     html, body { overflow-x: hidden; }
+
+    /* نماد برند ویترینم در گوشهٔ کارت‌ها: لینک به کانال رسمی */
+    .brand-badge {
+      position: absolute; top: 9px; inset-inline-start: 10px;
+      width: 19px; height: 19px;
+      color: var(--muted); opacity: .4;
+      transition: opacity .15s;
+    }
+    .brand-badge:hover { opacity: .95; }
+    .brand-badge svg { width: 100%; height: 100%; display: block; }
 
     /* ====== عرشه بالای خانه ====== */
     .top-deck {
@@ -578,6 +593,9 @@
           ${isWinner ? `<span class="winner-badge" title="برنده امروز">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 18h20v2H2zm0-2l3-9 4 5 3-7 3 7 4-5 3 9z"/></svg>
           </span>` : ''}
+          <a class="brand-badge" href="https://eitaa.com/vitrinam" target="_blank" rel="noopener" title="ویترینم" aria-label="ویترینم">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1.3 5.6 4.1 8.4 9.7 9.7-5.6 1.3-8.4 4.1-9.7 9.7-1.3-5.6-4.1-8.4-9.7-9.7C7.9 10.4 10.7 7.6 12 2z"/></svg>
+          </a>
           <header class="card__head">
             <div class="card__avatar">${avatarInner}</div>
             <div class="card__id">
