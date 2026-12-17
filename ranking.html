@@ -192,11 +192,16 @@
           ? `<img src="${escapeHtml(ch.avatar_url)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${escapeHtml(ch.avatar_char || ch.name.slice(0, 1))}'">`
           : escapeHtml(ch.avatar_char || ch.name.slice(0, 1));
 
+        const vtick = ch.status === 'verified'
+          ? `<span class="vtick" title="مالکیت کانال با کد یکبارمصرف تأیید شده است"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>`
+          : '';
+
         item.innerHTML = `
           <span class="rank-num">${toFa(i + 1)}</span>
           <div class="rank-body">
             <div class="rank-name-row">
-              <h3 class="rank-name">${escapeHtml(ch.name)}</h3>
+              <a href="channel.html?id=${encodeURIComponent(ch.id)}" title="پاسپورت کانال"><h3 class="rank-name">${escapeHtml(ch.name)}</h3></a>
+              ${vtick}
             </div>
             <div class="rank-cat">${escapeHtml(catLabel(ch.category))}</div>
           </div>

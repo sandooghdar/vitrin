@@ -149,6 +149,13 @@ button { font-family: inherit; cursor: pointer; }
 .card__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .card__id { flex: 1; min-width: 0; }
 .card__name-row { display: flex; align-items: center; gap: 6px; }
+
+/* تیک سبز ویترینم: مالکیت کانال با کد یکبارمصرف تأیید شده است */
+.vtick {
+  display: inline-flex; align-items: center;
+  color: var(--ok); flex-shrink: 0;
+}
+.vtick svg { width: 14px; height: 14px; }
 .card__name {
   font-size: 0.9375rem; font-weight: 700; margin: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

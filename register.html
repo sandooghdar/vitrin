@@ -61,6 +61,28 @@
       background: var(--text); color: var(--surface);
       border-radius: var(--radius); font-size: 0.875rem; font-weight: 600;
     }
+    .verify-block {
+      margin: 0 0 14px; padding: 14px;
+      background: var(--tint-education, #ECFDF5);
+      border: 1px solid var(--border-education, rgba(16,185,129,0.22));
+      border-radius: var(--radius); text-align: right;
+    }
+    .verify-block h4 { margin: 0 0 6px; font-size: 0.875rem; color: var(--ok); }
+    .verify-block p { margin: 0 0 10px; font-size: 0.8125rem; color: var(--text-2); line-height: 1.8; }
+    .verify-code-row { display: flex; gap: 8px; align-items: stretch; }
+    .verify-code {
+      flex: 1; display: grid; place-items: center;
+      background: var(--surface); border: 1px dashed var(--ok);
+      border-radius: var(--radius); padding: 10px;
+      font-size: 1.25rem; font-weight: 800; letter-spacing: 2px;
+      color: var(--text); direction: ltr;
+    }
+    .verify-copy {
+      padding: 0 14px; border: 1px solid var(--border);
+      background: var(--surface); border-radius: var(--radius);
+      font-size: 0.8125rem; font-weight: 600; color: var(--text-2);
+    }
+    .verify-copy:active { transform: scale(0.97); }
   </style>
 </head>
 <body>
@@ -125,7 +147,15 @@
         <polyline points="22 4 12 14.01 9 11.01"/>
       </svg>
       <h3>کانالت ثبت شد 🎉</h3>
-      <p>پس از بررسی، در ویترین نمایش داده می‌شود. می‌توانی به صفحه‌ی ویترین برگردی و کانال‌های دیگر را ببینی.</p>
+      <div class="verify-block" id="verifyBlock">
+        <h4>تأیید مالکیت کانال</h4>
+        <p>این کد را در کانالت (در بیوگرافی یا به‌صورت یک پست) منتشر کن. نبض خودکار ویترینم هر ۶ ساعت صفحهٔ کانالت را بررسی می‌کند و با دیدن کد، تیک سبز ویترینم به کانالت می‌خورد.</p>
+        <div class="verify-code-row">
+          <span class="verify-code" id="verifyCode">—</span>
+          <button type="button" class="verify-copy" id="copyCode">کپی</button>
+        </div>
+      </div>
+      <p>پس از تأیید، در ویترین نمایش داده می‌شود. می‌توانی به صفحه‌ی ویترین برگردی و کانال‌های دیگر را ببینی.</p>
       <a href="index.html">بازگشت به ویترین</a>
     </div>
   </main>
@@ -179,6 +209,16 @@
       document.getElementById(id).classList.toggle('invalid', invalid);
     }
 
+    document.getElementById('copyCode').addEventListener('click', async () => {
+      const code = document.getElementById('verifyCode').textContent.trim();
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast('کد کپی شد');
+      } catch {
+        showToast('کد: ' + code);
+      }
+    });
+
     // توجه: «دریافت خودکار» حذف شد (۱۷ آذر ۱۴۰۵) — هم سهمیهٔ ۵۰۰ اجرای ماهانهٔ آریانت را
     // می‌سوزاند و هم صفحهٔ عمومی eitaa.com بیوگرافی واقعی کانال را نمی‌دهد. پر کردن دستی است.
 
@@ -224,13 +264,19 @@
 
       try {
         await Store.init();
-        await Store.registerChannel({
+        const newCh = await Store.registerChannel({
           name: data.name,
           category: data.cat,
           description: data.d,
           link: data.link,
           avatar_char: document.getElementById('avatar_char').value.trim() || data.name.slice(0, 1),
         });
+
+        if (newCh && newCh.verify_code) {
+          document.getElementById('verifyCode').textContent = newCh.verify_code;
+        } else {
+          document.getElementById('verifyBlock').style.display = 'none';
+        }
 
         formSection.style.display = 'none';
         successBox.classList.add('show');

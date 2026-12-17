@@ -183,6 +183,14 @@
       return { ok: true };
     },
 
+    // کد یکبارمصرف تأیید مالکیت: کانال‌دار آن را در کانال خود پست می‌کند
+    // و نبض زنده (eitaa_pulse.py) با دیدن کد در صفحهٔ کانال، status را verified می‌کند.
+    generateVerifyCode() {
+      const code = 'VTR-' + String(Math.floor(1000 + Math.random() * 9000));
+      const taken = new Set(this.data.channels.map(c => c.verify_code).filter(Boolean));
+      return taken.has(code) ? this.generateVerifyCode() : code;
+    },
+
     async registerChannel(channel) {
       await this.load();
       const payload = {
@@ -193,6 +201,7 @@
         avatar_char: channel.avatar_char || channel.avatarChar || channel.name.slice(0, 1),
         status: 'pending',
         votes: 0,
+        verify_code: this.generateVerifyCode(),
       };
 
       let newCh = null;

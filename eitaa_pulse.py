@@ -135,7 +135,7 @@ def request_with_retry(method, url, retries=4, backoff=5, timeout=(10, 45), head
 
 
 def get_channels():
-    url = f"{ARIANET_URL}/channels?select=id,name,link,member_count,last_post_at"
+    url = f"{ARIANET_URL}/channels?select=id,name,link,member_count,last_post_at,status,verify_code"
     print(f"→ دریافت لیست کانال‌ها از آریانت: {url}", flush=True)
     res = request_with_retry("GET", url)
     data = res.json()
@@ -248,6 +248,16 @@ def fetch_page_html(username: str) -> str:
     return res.text
 
 
+def check_ownership_code(html: str, code) -> bool:
+    """بررسی تأیید مالکیت: آیا کد یکبارمصرف (مثل VTR-8492) در صفحهٔ وب کانال
+    (بیوگرافی یا پست‌ها) دیده می‌شود؟ ارقام فارسی صفحه به لاتین تبدیل می‌شوند
+    و جست‌وجو به بزرگی و کوچکی حروف حساس نیست."""
+    if not html or not code:
+        return False
+    text = str(html).translate(FA_DIGITS).lower()
+    return str(code).translate(FA_DIGITS).strip().lower() in text
+
+
 def extract_last_post_time(html: str):
     """زمان آخرین پست از HTML صفحهٔ وب کانال (تگ time با صفت datetime).
     جایگزین Eitaa.get_latest_messages که روی پست‌های بدون متن کرش می‌کند."""
@@ -295,6 +305,17 @@ def main():
                 print(f"   ⚠ خطا در استخراج زمان آخرین پست برای {username}: {e}", flush=True)
 
         last_post_at = latest_time.isoformat() if latest_time else None
+
+        # ۲.۵) تأیید مالکیت با کد یکبارمصرف: اگر کانال در انتظار است و کد
+        # (مثل VTR-8492) در بیوگرافی یا پست‌های صفحهٔ کانال دیده شد، تأیید می‌شود.
+        new_status = None
+        verify_note = ""
+        if ch.get("status") == "pending" and ch.get("verify_code"):
+            if page_html and check_ownership_code(page_html, ch.get("verify_code")):
+                new_status = "verified"
+                verify_note = " | ✅ مالکیت تأیید شد (کد در کانال پیدا شد)"
+            else:
+                verify_note = " | ⏳ کد تأیید هنوز در کانال دیده نشده"
 
         # ۳) مشخصات کامل کانال از get_info: اعضا، نام، بیوگرافی، تیک ایتا
         # (لوگو از image_url همان خروجی در بخش ۴ خوانده می‌شود؛ بدون درخواست اضافه)
@@ -344,6 +365,8 @@ def main():
             payload["description"] = info_desc
         if info_verified is not None:
             payload["eitaa_verified"] = info_verified
+        if new_status:
+            payload["status"] = new_status
 
         # ۴) لوگوی کانال: اول image_url از get_info (بدون درخواست اضافه)، بعد HTML صفحهٔ وب
         avatar_note = "لوگو خوانده نشد؛ avatar_char می‌ماند"
@@ -364,7 +387,7 @@ def main():
 
         try:
             patch_channel(ch["id"], payload)
-            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | {avatar_note} | آخرین پست: {last_post_at}", flush=True)
+            print(f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | {avatar_note} | آخرین پست: {last_post_at}{verify_note}", flush=True)
         except Exception as e:
             print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
 

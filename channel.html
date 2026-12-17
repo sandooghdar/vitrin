@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>پاسپورت کانال — ویترین</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .passport-wrap { padding-block: 16px 24px; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.8125rem; color: var(--muted); margin-bottom: 12px;
+    }
+    .back-link:hover { color: var(--text); }
+
+    .passport {
+      background: var(--cat-tint, var(--surface));
+      border: 1px solid var(--cat-border, var(--border));
+      border-radius: var(--radius); box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .passport[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: var(--tint-shopping);      --cat-border: var(--border-shopping); }
+    .passport[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: var(--tint-service);       --cat-border: var(--border-service); }
+    .passport[data-cat="education"]     { --cat-color: #10B981; --cat-tint: var(--tint-education);     --cat-border: var(--border-education); }
+    .passport[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: var(--tint-entertainment); --cat-border: var(--border-entertainment); }
+    .passport[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: var(--tint-news);          --cat-border: var(--border-news); }
+
+    .passport__top {
+      background: var(--cat-color); color: #fff;
+      padding: 18px 16px 14px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .passport__avatar {
+      width: 64px; height: 64px; flex-shrink: 0;
+      border-radius: var(--radius); overflow: hidden;
+      background: rgba(255,255,255,0.22);
+      display: grid; place-items: center;
+      font-size: 1.75rem; font-weight: 800; color: #fff;
+    }
+    .passport__avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .passport__id { flex: 1; min-width: 0; }
+    .passport__name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .passport__name { font-size: 1.0625rem; font-weight: 800; margin: 0; }
+    .passport__cat { font-size: 0.75rem; opacity: 0.92; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 7px; border-radius: 999px;
+      font-size: 0.6875rem; font-weight: 700; line-height: 1.6;
+    }
+    .badge svg { width: 11px; height: 11px; }
+    .badge--vitrine { background: var(--ok); color: #fff; }
+    .badge--eitaa { background: rgba(255,255,255,0.25); color: #fff; }
+    .badge--pending { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+    .passport__body { padding: 14px 16px 16px; background: var(--surface); }
+    .passport__desc { margin: 0 0 14px; font-size: 0.875rem; color: var(--text-2); }
+
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 12px;
+    }
+    .stat b { display: block; font-size: 1rem; font-weight: 800; color: var(--text); }
+    .stat span { font-size: 0.6875rem; color: var(--muted); }
+    .stat--wide { grid-column: 1 / -1; }
+
+    .pulse-badge { font-size: 0.6875rem; font-weight: 700; }
+    .pulse-active { color: var(--ok); }
+    .pulse-hot { color: #F97316; }
+    .pulse-stagnant { color: var(--err); }
+    .pulse-unknown { color: var(--muted); }
+
+    .passport__actions { display: flex; gap: 8px; margin-top: 14px; }
+    .btn-go {
+      flex: 1; height: 44px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--cat-color, var(--text)); color: #fff;
+      border: none; border-radius: var(--radius);
+      font-size: 0.9375rem; font-weight: 700;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn-go:active { transform: scale(0.98); }
+    .btn-vote {
+      width: 56px; height: 44px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); font-size: 0.875rem; font-weight: 700;
+      color: var(--text);
+    }
+    .btn-vote.voted { color: var(--ok); border-color: var(--ok); }
+    .btn-vote svg { width: 16px; height: 16px; }
+
+    .passport__link {
+      margin-top: 10px; font-size: 0.75rem; color: var(--muted);
+      word-break: break-all; direction: ltr; text-align: left;
+    }
+
+    .empty {
+      text-align: center; padding: 40px 16px;
+      color: var(--muted); font-size: 0.875rem;
+    }
+    .empty svg { width: 48px; height: 48px; opacity: 0.4; margin-bottom: 8px; }
+    .empty a { color: var(--text); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">ویترین <small>پاسپورت کانال</small></h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="container passport-wrap">
+    <a class="back-link" href="index.html">← بازگشت به ویترین</a>
+    <div id="content"></div>
+  </main>
+
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>ویترین</span></a>
+      <a class="nav-item" href="index.html#search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>کاوش</span></a>
+      <a class="nav-item nav-item--cta" href="register.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></a>
+      <a class="nav-item" href="ranking.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>رتبه‌بندی</span></a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>من</span></a>
+    </div>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const FA = '۰۱۲۳۴۵۶۷۸۹';
+    const toFa = n => String(n).replace(/\d/g, d => FA[d]);
+    const content = document.getElementById('content');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function isDefaultAvatar(url) {
+      if (!url) return true;
+      const u = String(url).toLowerCase();
+      return u.includes('e_logo.png') || u.includes('eitaa_logo') || u.includes('/img/logo') || u.includes('default');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function catLabel(cat) {
+      const c = window.APP_CONFIG.CATEGORIES[cat];
+      return c ? c.label : cat;
+    }
+
+    function getLeague(ch) {
+      const m = Number(ch.member_count || 0);
+      if (m > 0) {
+        if (m < 500) return { key: 'nou', label: 'نوپا' };
+        if (m <= 5000) return { key: 'ost', label: 'استوار' };
+        return { key: 'sep', label: 'سپیدار' };
+      }
+      const v = Number(ch.votes || 0);
+      if (v < 20) return { key: 'nou', label: 'نوپا' };
+      if (v <= 50) return { key: 'ost', label: 'استوار' };
+      return { key: 'sep', label: 'سپیدار' };
+    }
+
+    function getPulse(ch) {
+      if (!ch.last_post_at) return { text: 'نبض نامشخص', cls: 'pulse-unknown' };
+      const days = (Date.now() - new Date(ch.last_post_at).getTime()) / 86400000;
+      if (days > 7) return { text: 'راکد', cls: 'pulse-stagnant' };
+      return { text: 'فعال', cls: 'pulse-active' };
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return 'نامشخص';
+      const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+      if (diff < 3600) return 'کمتر از یک ساعت پیش';
+      if (diff < 86400) return toFa(Math.floor(diff / 3600)) + ' ساعت پیش';
+      const days = Math.floor(diff / 86400);
+      if (days < 30) return toFa(days) + ' روز پیش';
+      const months = Math.floor(days / 30);
+      if (months < 12) return toFa(months) + ' ماه پیش';
+      return toFa(Math.floor(months / 12)) + ' سال پیش';
+    }
+
+    function faDate(iso) {
+      if (!iso) return 'نامشخص';
+      try {
+        return new Date(iso).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+      } catch { return 'نامشخص'; }
+    }
+
+    function badges(ch) {
+      let out = '';
+      if (ch.status === 'verified') {
+        out += `<span class="badge badge--vitrine" title="مالکیت این کانال با کد یکبارمصرف تأیید شده است">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          تأیید ویترینم</span>`;
+      } else {
+        out += `<span class="badge badge--pending" title="هنوز تأیید نشده">در انتظار تأیید</span>`;
+      }
+      if (ch.eitaa_verified) {
+        out += `<span class="badge badge--eitaa" title="این کانال تیک تأیید رسمی ایتا دارد">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          تیک ایتا</span>`;
+      }
+      return out;
+    }
+
+    function renderNotFound() {
+      content.innerHTML = `
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <p>چنین کانالی در ویترین پیدا نشد.</p>
+          <p><a href="register.html">کانالت را ثبت کن</a></p>
+        </div>`;
+    }
+
+    function render(ch) {
+      const league = getLeague(ch);
+      const pulse = getPulse(ch);
+      const avatarInner = ch.avatar_url && !isDefaultAvatar(ch.avatar_url)
+        ? `<img src="${escapeHtml(ch.avatar_url)}" alt="${escapeHtml(ch.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${escapeHtml(ch.avatar_char || ch.name.slice(0, 1))}'">`
+        : escapeHtml(ch.avatar_char || ch.name.slice(0, 1));
+
+      content.innerHTML = `
+        <article class="passport" data-cat="${escapeHtml(ch.category || 'news')}">
+          <div class="passport__top">
+            <div class="passport__avatar">${avatarInner}</div>
+            <div class="passport__id">
+              <div class="passport__name-row">
+                <h2 class="passport__name">${escapeHtml(ch.name)}</h2>
+              </div>
+              <div class="passport__name-row" style="margin-top:4px">
+                <span class="passport__cat">${escapeHtml(catLabel(ch.category))}</span>
+                ${badges(ch)}
+              </div>
+            </div>
+          </div>
+          <div class="passport__body">
+            <p class="passport__desc">${escapeHtml(ch.description || 'توضیحی ثبت نشده است.')}</p>
+            <div class="stats">
+              <div class="stat"><b>${toFa(ch.member_count || 0)}</b><span>عضو واقعی</span></div>
+              <div class="stat"><b>${toFa(ch.votes || 0)}</b><span>رأی</span></div>
+              <div class="stat"><b>${toFa(ch.clicks || 0)}</b><span>کلیک یکتا</span></div>
+              <div class="stat"><b>${toFa(ch.score || 0)}</b><span>امتیاز ویترینم</span></div>
+              <div class="stat"><b>${league.label}</b><span>لیگ</span></div>
+              <div class="stat"><b class="pulse-badge ${pulse.cls}">${pulse.text}</b><span>وضعیت فعالیت</span></div>
+              <div class="stat stat--wide"><b>${timeAgo(ch.last_post_at)}</b><span>آخرین پست</span></div>
+              <div class="stat stat--wide"><b>${faDate(ch.created_at)}</b><span>عضویت در ویترین</span></div>
+            </div>
+            <div class="passport__actions">
+              <button type="button" class="btn-vote ${Store.hasVotedToday(ch.id) ? 'voted' : ''}" id="voteBtn" title="رأی به این کانال">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <span id="voteCount">${toFa(ch.votes || 0)}</span>
+              </button>
+              <a class="btn-go" href="go.html?id=${encodeURIComponent(ch.id)}" target="_blank" rel="noopener">مشاهده کانال در ایتا</a>
+            </div>
+            <div class="passport__link">${escapeHtml(ch.link || '')}</div>
+          </div>
+        </article>`;
+
+      document.getElementById('voteBtn').addEventListener('click', async () => {
+        const res = await Store.castVote(ch.id);
+        if (res.ok) {
+          const ch2 = Store.data.channels.find(c => String(c.id) === String(ch.id));
+          document.getElementById('voteCount').textContent = toFa(ch2 ? ch2.votes : (ch.votes || 0) + 1);
+          document.getElementById('voteBtn').classList.add('voted');
+          showToast('رأی تو ثبت شد');
+        } else if (res.reason === 'already') {
+          showToast('امروز به این کانال رأی داده‌ای');
+        } else if (res.reason === 'no-votes') {
+          showToast('رأی‌های امروزت تمام شده (۳ رأی در روز)');
+        } else {
+          showToast('رأی ثبت نشد. دوباره تلاش کن');
+        }
+      });
+    }
+
+    (async function boot() {
+      const id = new URLSearchParams(location.search).get('id');
+      await Store.init();
+      const ch = id && Store.data.channels.find(c => String(c.id) === String(id));
+      if (!ch) { renderNotFound(); return; }
+      render(ch);
+      document.title = ch.name + ' — پاسپورت کانال — ویترین';
+    })();
+  </script>
+</body>
+</html>

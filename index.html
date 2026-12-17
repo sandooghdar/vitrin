@@ -594,6 +594,9 @@
           : escapeHtml(ch.avatar_char || ch.name.slice(0, 1));
 
         const voted = Store.hasVotedToday(ch.id);
+        const vtick = ch.status === 'verified'
+          ? `<span class="vtick" title="مالکیت کانال با کد یکبارمصرف تأیید شده است"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>`
+          : '';
 
         card.innerHTML = `
           ${isWinner ? `<span class="winner-badge" title="برنده امروز">
@@ -603,7 +606,8 @@
             <div class="card__avatar">${avatarInner}</div>
             <div class="card__id">
               <div class="card__name-row">
-                <h2 class="card__name">${escapeHtml(ch.name)}</h2>
+                <a href="channel.html?id=${encodeURIComponent(ch.id)}" title="پاسپورت کانال"><h2 class="card__name">${escapeHtml(ch.name)}</h2></a>
+                ${vtick}
                 <span class="status ${statusClass(ch.status)}"></span>
               </div>
               <span class="card__cat">${escapeHtml(catLabel(ch.category))}</span><span class="pulse-badge ${getPulse(ch).cls}" title="وضعیت فعالیت واقعی کانال">${getPulse(ch).text}</span>
