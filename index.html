@@ -615,11 +615,11 @@
           </header>
           <p class="card__desc">${escapeHtml(ch.description || '')}</p>
           <footer class="card__foot">
-            <button class="btn btn--vote ${voted ? 'voted' : ''}" type="button" data-id="${ch.id}">
+            <button class="btn btn--vote ${voted ? 'voted' : ''}" type="button" data-id="${ch.id}" title="مجموع رأی از ابتدا">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               <span class="count">${toFa(ch.votes || 0)}</span>
             </button>
-            <a class="btn btn--view" href="go.html?id=${encodeURIComponent(ch.id)}" target="_blank" rel="noopener" title="رفتن به کانال در ایتا">مشاهده کانال${Number(ch.clicks || 0) > 0 ? ` <span class="count">${toFa(ch.clicks)}</span>` : ''}</a>
+            <a class="btn btn--view" href="go.html?id=${encodeURIComponent(ch.id)}" target="_blank" rel="noopener" title="رفتن به کانال در ایتا">مشاهده کانال${Number(ch.clicks || 0) > 0 ? ` <span class="count" title="مجموع کلیک یکتا از ابتدا">${toFa(ch.clicks)}</span>` : ''}</a>
             <a class="brand-badge" href="https://eitaa.com/vitrinam" target="_blank" rel="noopener" title="ویترینم" aria-label="ویترینم">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M4 9h16l-1.5-4h-13L4 9z"/>

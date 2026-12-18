@@ -98,7 +98,7 @@
 
         // شمارش کلیک‌های واقعی (هر بازدیدکننده یک بار برای هر کانال)
         let clicks = [];
-        try { clicks = (await api('clicks?select=channel_id,visitor')) || []; } catch (e) { clicks = []; }
+        try { clicks = (await api('clicks?select=channel_id,visitor,created_at')) || []; } catch (e) { clicks = []; }
         const seen = new Set();
         const clickCounts = {};
         for (const c of clicks) {
@@ -110,7 +110,7 @@
         for (const ch of channels) ch.clicks = clickCounts[ch.id] || 0;
         this.computeScores(channels);
 
-        this.data = { channels, votes };
+        this.data = { channels, votes, clicks };
         this.online = true;
         saveCache(this.data);
       } catch (e) {
@@ -250,25 +250,99 @@
       return channels;
     },
 
+    // رتبه‌بندی بازه‌ای: امتیاز ۰ تا ۱۰۰
+    //   ۳۵ رأی بازه + ۲۵ کلیک یکتای بازه + ۲۰ تازگی آخرین پست + ۱۰ تأیید اعتبار + ۱۰ انگیجمنت
+    // انگیجمنت = نرخ کلیک یکتای بازه به عضو؛ مخرج حداقل ۲۰ تا کانال‌های خیلی کوچک
+    // تورم نگیرند و سقف اشباع ۲۵٪ اعضا = نمرهٔ کامل.
+    // جای آینده: اگر روزی views_avg واقعی از ایتا قابل استخراج شد، می‌تواند با نرخ
+    // کلیک ترکیب شود (مثلاً ۵۰٪ کلیک به عضو + ۵۰٪ بازدید به عضو).
     getRankings(period = 'day') {
       const now = new Date();
+      const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const cutoff = new Date(now);
       if (period === 'day') cutoff.setHours(0, 0, 0, 0);
       else if (period === 'week') cutoff.setDate(now.getDate() - 7);
       else cutoff.setDate(now.getDate() - 30);
+      const cutoffDay = dayStr(cutoff);
 
-      const counts = {};
+      // رأی بازه: بر اساس ستون date (تاریخ محلی ثبت رأی)
+      const voteCounts = {};
       this.data.votes.forEach(v => {
-        const t = new Date(v.created_at || v.ts || Date.now());
-        if (t >= cutoff) {
-          counts[v.channel_id] = (counts[v.channel_id] || 0) + 1;
-        }
+        const d = String(v.date || '');
+        if (d && d >= cutoffDay) voteCounts[v.channel_id] = (voteCounts[v.channel_id] || 0) + 1;
       });
 
+      // کلیک یکتای بازه: هر visitor برای هر کانال فقط یک بار، فیلتر با created_at
+      const clickVisitors = {};
+      (this.data.clicks || []).forEach(c => {
+        const t = new Date(c.created_at || Date.now());
+        if (t < cutoff) return;
+        const key = String(c.channel_id);
+        if (!clickVisitors[key]) clickVisitors[key] = new Set();
+        clickVisitors[key].add(c.visitor || '');
+      });
+
+      // تازگی آخرین پست (۲۰ نمره): ≤۱ روز کامل؛ ۱ تا ۷ روز نزولی تا ۵؛ ۷ تا ۳۰ روز نزولی تا ۰
+      function freshnessScore(lastPostAt) {
+        if (!lastPostAt) return 0;
+        const days = (Date.now() - new Date(lastPostAt).getTime()) / 86400000;
+        if (days <= 1) return 20;
+        if (days <= 7) return 20 - ((days - 1) / 6) * 15;
+        if (days <= 30) return 5 - ((days - 7) / 23) * 5;
+        return 0;
+      }
+
+      // تأیید اعتبار (۱۰ نمره): هر دو تیک ۱۰؛ فقط ویترینم ۸؛ فقط ایتا ۶؛ در انتظار ۲؛ گزارش‌شده ۰
+      function trustScore(c) {
+        const v = c.status === 'verified';
+        const e = c.eitaa_verified === true;
+        if (v && e) return 10;
+        if (v) return 8;
+        if (e) return 6;
+        if (c.status === 'reported') return 0;
+        return 2;
+      }
+
       return this.data.channels
-        .map(c => ({ ...c, periodVotes: counts[c.id] || 0, score: c.score || 0 }))
-        .filter(c => c.periodVotes > 0)
-        .sort((a, b) => b.periodVotes - a.periodVotes)
+        .map(c => {
+          const votesPeriod = voteCounts[c.id] || 0;
+          const clicksPeriod = (clickVisitors[String(c.id)] || new Set()).size;
+
+          // انگیجمنت: اگر اعضا هنوز همگام نشده‌اند (member_count=0) نمره‌اش صفر است
+          const members = Number(c.member_count || 0);
+          let engagementRate = 0, engagementScore = 0, membersSynced = false;
+          if (members > 0) {
+            membersSynced = true;
+            const effectiveMembers = Math.max(members, 20);
+            engagementRate = clicksPeriod / effectiveMembers;
+            engagementScore = Math.min(engagementRate / 0.25, 1) * 10;
+          }
+
+          const breakdown = {
+            votes: Math.min(votesPeriod / 10, 1) * 35,
+            clicks: Math.min(clicksPeriod / 25, 1) * 25,
+            freshness: freshnessScore(c.last_post_at),
+            verification: trustScore(c),
+            engagement: engagementScore,
+          };
+          const totalScore = Math.round(
+            breakdown.votes + breakdown.clicks + breakdown.freshness +
+            breakdown.verification + breakdown.engagement
+          );
+
+          return {
+            ...c,
+            periodVotes: votesPeriod,
+            periodClicks: clicksPeriod,
+            engagementRate,
+            engagementScore,
+            membersSynced,
+            totalScore,
+            scoreBreakdown: breakdown,
+          };
+        })
+        .filter(c => c.periodVotes > 0 || c.periodClicks > 0)
+        .sort((a, b) => b.totalScore - a.totalScore || b.periodVotes - a.periodVotes)
         .slice(0, 10);
     },
 

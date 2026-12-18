@@ -23,7 +23,7 @@
     .rank-list { display: flex; flex-direction: column; gap: 8px; }
     .rank-item {
       position: relative;
-      display: flex; align-items: center; gap: 12px;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
       background: var(--cat-tint, var(--surface));
       border: 1px solid var(--cat-border, var(--border));
       border-radius: var(--radius);
@@ -77,7 +77,9 @@
 
     .rank-stats {
       display: flex; align-items: center; gap: 8px;
-      flex-shrink: 0;
+      width: 100%;
+      padding-top: 8px; margin-top: 2px;
+      border-top: 1px dashed var(--border);
     }
     .rank-clicks {
       display: flex; align-items: center; gap: 4px;
@@ -98,6 +100,58 @@
       color: var(--muted); font-size: 0.875rem;
     }
     .empty svg { width: 48px; height: 48px; opacity: 0.4; margin-bottom: 8px; }
+
+    /* دکمهٔ «نکته»: فلت و مینیمال، به‌جای متن توضیح طولانی در صفحه */
+    .note-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 10px; margin-inline-start: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; font-size: 0.6875rem; font-weight: 700;
+      color: var(--text-2); vertical-align: middle;
+      transition: background .15s;
+    }
+    .note-btn:hover { background: var(--surface-2); }
+
+    /* پاپ‌آپ نکته: نوار لایت عنوان + بدنهٔ راست‌چین مرتب */
+    .note-overlay {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(15, 17, 21, 0.55);
+      display: grid; place-items: center;
+      padding: 20px;
+    }
+    .note-overlay[hidden] { display: none; }
+    .note-dialog {
+      width: 100%; max-width: 420px; max-height: 80vh;
+      display: flex; flex-direction: column;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow-md);
+      overflow: hidden;
+      animation: noteIn .2s ease both;
+    }
+    @keyframes noteIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .note-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--surface-2); border-bottom: 1px solid var(--border);
+    }
+    .note-bar b { font-size: 0.875rem; font-weight: 800; color: var(--text); }
+    .note-close {
+      width: 28px; height: 28px; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: transparent; border: none;
+      font-size: 1.125rem; color: var(--muted);
+    }
+    .note-body {
+      padding: 14px; overflow-y: auto;
+      font-size: 0.8125rem; color: var(--text-2); line-height: 2;
+    }
+    .note-body ul { margin: 0; padding: 0; list-style: none; }
+    .note-body li { padding: 6px 0; border-bottom: 1px dashed var(--border); }
+    .note-body li:last-child { border-bottom: none; }
+    .note-body b { color: var(--text); font-weight: 700; }
   </style>
 </head>
 <body>
@@ -110,8 +164,8 @@
   </header>
 
   <main class="container rank-wrap">
-    <h2 class="rank-title">برترین‌های ویترین</h2>
-    <p class="rank-sub">رتبه بر پایهٔ رأی روزانه (هر روز ۳ رأی). امتیاز ویترینم = ۴۰٪ رأی + ۳۰٪ کلیک یکتا + ۲۰٪ تازگی آخرین پست + ۱۰٪ تأیید مالکیت.</p>
+    <h2 class="rank-title">برترین‌های ویترینم</h2>
+    <p class="rank-sub">رتبه بر پایهٔ امتیاز بازه‌ای ویترینم<button type="button" class="note-btn" id="noteBtn">نکته</button></p>
 
     <div class="tabs" id="tabs" role="tablist">
       <button class="active" data-period="day" role="tab">امروز</button>
@@ -133,6 +187,25 @@
   </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="note-overlay" id="noteOverlay" hidden>
+    <div class="note-dialog" role="dialog" aria-modal="true" aria-labelledby="noteTitle">
+      <div class="note-bar">
+        <b id="noteTitle">فرمول امتیاز ویترینم</b>
+        <button type="button" class="note-close" id="noteClose" aria-label="بستن">×</button>
+      </div>
+      <div class="note-body">
+        <ul>
+          <li><b>رأی بازه (۳۵ نمره):</b> ۱۰ رأی در بازه = نمرهٔ کامل.</li>
+          <li><b>کلیک یکتای بازه (۲۵ نمره):</b> هر بازدیدکننده برای هر کانال فقط یک بار؛ ۲۵ کلیک = کامل.</li>
+          <li><b>تازگی آخرین پست (۲۰ نمره):</b> تا ۱ روز کامل، تا ۷ روز نزولی تا ۵، تا ۳۰ روز نزولی تا صفر.</li>
+          <li><b>تأیید اعتبار (۱۰ نمره):</b> هر دو تیک ۱۰؛ فقط تیک ویترینم ۸؛ فقط تیک ایتا ۶؛ در انتظار ۲؛ گزارش‌شده ۰.</li>
+          <li><b>انگیجمنت (۱۰ نمره):</b> نسبت کلیک یکتای بازه به اعضا (مخرج حداقل ۲۰ عضو)؛ ۲۵٪ اعضا = کامل.</li>
+        </ul>
+        <p style="margin:10px 0 0">عدد رأی این صفحه فقط رأی‌های همان بازه است؛ رأی تجمعی کل در صفحهٔ ویترین دیده می‌شود.</p>
+      </div>
+    </div>
+  </div>
 
   <script src="config.js"></script>
   <script src="data.js"></script>
@@ -166,6 +239,13 @@
       return c ? c.label : cat;
     }
 
+    const PERIOD_LABEL = { day: 'رأی امروز', week: 'رأی این هفته', month: 'رأی این ماه' };
+
+    function engagementText(ch) {
+      if (!ch.membersSynced) return 'در انتظار همگام‌سازی اعضا';
+      return 'انگیجمنت ٪' + toFa(Math.round(ch.engagementRate * 100));
+    }
+
     function renderRankings(period) {
       const ranked = Store.getRankings(period);
       rankList.innerHTML = '';
@@ -175,7 +255,7 @@
         empty.className = 'empty';
         empty.innerHTML = `
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <p>در این بازه هنوز رأیی ثبت نشده.</p>
+          <p>در این بازه هنوز رأی یا کلیکی ثبت نشده.</p>
         `;
         rankList.appendChild(empty);
         return;
@@ -202,25 +282,33 @@
               <a href="channel.html?id=${encodeURIComponent(ch.id)}" title="پاسپورت کانال"><h3 class="rank-name">${escapeHtml(ch.name)}</h3></a>
               ${vtick}
             </div>
-            <div class="rank-cat">${escapeHtml(catLabel(ch.category))}</div>
+            <div class="rank-cat">${escapeHtml(catLabel(ch.category))} · ${engagementText(ch)}</div>
           </div>
           <div class="rank-stats">
             <div class="rank-votes">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               ${toFa(ch.periodVotes)}
-              <span>رأی</span>
+              <span>${PERIOD_LABEL[period] || 'رأی'}</span>
             </div>
             <div class="rank-clicks">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-              ${toFa(ch.clicks || 0)}
-              <span>کلیک</span>
+              ${toFa(ch.periodClicks)}
+              <span>کلیک یکتا</span>
             </div>
-            <div class="rank-score">${toFa(ch.score || 0)} <span>امتیاز</span></div>
+            <div class="rank-score">${toFa(ch.totalScore)} <span>امتیاز</span></div>
           </div>
         `;
         rankList.appendChild(item);
       });
     }
+
+    // پاپ‌آپ نکته
+    const noteOverlay = document.getElementById('noteOverlay');
+    document.getElementById('noteBtn').addEventListener('click', () => { noteOverlay.hidden = false; });
+    document.getElementById('noteClose').addEventListener('click', () => { noteOverlay.hidden = true; });
+    noteOverlay.addEventListener('click', (e) => {
+      if (e.target === noteOverlay) noteOverlay.hidden = true;
+    });
 
     tabs.addEventListener('click', (e) => {
       const btn = e.target.closest('button');
