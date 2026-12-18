@@ -96,21 +96,43 @@
 
         const votes = (await api('votes?select=*')) || [];
 
-        // شمارش کلیک‌های واقعی (هر بازدیدکننده یک بار برای هر کانال)
+        // شمارش کلیک‌ها: اول تابع تجمیعی SQL (فقط نتیجهٔ گروه‌بندی‌شده؛
+        // بدون دانلود ردیف‌ها و شناسهٔ بازدیدکننده‌ها). اگر تابع هنوز
+        // ساخته نشده باشد، مسیر قدیمی (دانلود همهٔ کلیک‌ها) fallback است.
+        const clickStats = await this.fetchClickStats();
         let clicks = [];
-        try { clicks = (await api('clicks?select=channel_id,visitor,created_at')) || []; } catch (e) { clicks = []; }
-        const seen = new Set();
-        const clickCounts = {};
-        for (const c of clicks) {
-          const key = c.channel_id + '|' + (c.visitor || '');
-          if (seen.has(key)) continue;
-          seen.add(key);
-          clickCounts[c.channel_id] = (clickCounts[c.channel_id] || 0) + 1;
+        if (clickStats) {
+          for (const ch of channels) ch.clicks = clickStats.total[String(ch.id)] || 0;
+        } else {
+          try { clicks = (await api('clicks?select=channel_id,visitor,created_at')) || []; } catch (e) { clicks = []; }
+          const seen = new Set();
+          const clickCounts = {};
+          for (const c of clicks) {
+            const key = c.channel_id + '|' + (c.visitor || '');
+            if (seen.has(key)) continue;
+            seen.add(key);
+            clickCounts[c.channel_id] = (clickCounts[c.channel_id] || 0) + 1;
+          }
+          for (const ch of channels) ch.clicks = clickCounts[ch.id] || 0;
         }
-        for (const ch of channels) ch.clicks = clickCounts[ch.id] || 0;
         this.computeScores(channels);
 
-        this.data = { channels, votes, clicks };
+        // خودترازی شمارندهٔ رأی: اگر channels.votes با تعداد ردیف‌های votes
+        // فرق داشت (ردّ باگ‌های قبلی)، یک بار با تابع sync_vote_counts اصلاح می‌شود
+        const voteRowCounts = {};
+        for (const v of votes) voteRowCounts[v.channel_id] = (voteRowCounts[v.channel_id] || 0) + 1;
+        if (channels.some(c => Number(c.votes || 0) !== (voteRowCounts[c.id] || 0))) {
+          try {
+            const fixed = await api('rpc/sync_vote_counts');
+            for (const row of (Array.isArray(fixed) ? fixed : [])) {
+              const c = channels.find(x => Number(x.id) === Number(row.channel_id));
+              if (c) c.votes = Number(row.votes) || 0;
+            }
+            this.computeScores(channels);
+          } catch (e) { console.warn('sync_vote_counts در دسترس نیست:', e); }
+        }
+
+        this.data = { channels, votes, clicks, clickStats };
         this.online = true;
         saveCache(this.data);
       } catch (e) {
@@ -122,6 +144,33 @@
         saveCache(this.data);
       }
       return this.data;
+    },
+
+    // آمار تجمیعی کلیک (کل + امروز + ۷ روز + ۳۰ روز) از تابع SQL؛
+    // null یعنی تابع هنوز ساخته نشده و باید از مسیر قدیمی رفت
+    async fetchClickStats() {
+      try {
+        const now = new Date();
+        const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
+        const weekAgo = new Date(now.getTime() - 7 * 86400000);
+        const monthAgo = new Date(now.getTime() - 30 * 86400000);
+        const [t, d, w, m] = await Promise.all([
+          api('rpc/channel_click_stats'),
+          api('rpc/channel_click_stats?p_since=' + encodeURIComponent(dayStart.toISOString())),
+          api('rpc/channel_click_stats?p_since=' + encodeURIComponent(weekAgo.toISOString())),
+          api('rpc/channel_click_stats?p_since=' + encodeURIComponent(monthAgo.toISOString())),
+        ]);
+        const toMap = rows => {
+          const map = {};
+          for (const r of (Array.isArray(rows) ? rows : [])) {
+            map[String(r.channel_id)] = Number(r.unique_clicks) || 0;
+          }
+          return map;
+        };
+        return { total: toMap(t), day: toMap(d), week: toMap(w), month: toMap(m) };
+      } catch (e) {
+        return null;
+      }
     },
 
     hasVotedToday(channelId) {
@@ -149,6 +198,40 @@
       if (this.remainingVotes() <= 0) return { ok: false, reason: 'no-votes' };
 
       const ch = this.data.channels.find(c => String(c.id) === String(channelId));
+      const voteRow = {
+        channel_id: Number(channelId),
+        user_id: this.userId,
+        date: todayKey(),
+        created_at: new Date().toISOString(),
+      };
+
+      // مسیر امن: تابع اتمیک cast_vote (سقف روزانه در خود دیتابیس + افزایش
+      // شمارنده در همان تراکنش). خطای ۴۰۴ یعنی تابع هنوز ساخته نشده و
+      // به مسیر قدیمی می‌افتیم.
+      try {
+        const res = await api(
+          `rpc/cast_vote?p_channel_id=${encodeURIComponent(channelId)}&p_visitor=${encodeURIComponent(this.userId)}`
+        );
+        const newCount = Array.isArray(res)
+          ? Number(res[0]?.cast_vote ?? res[0]?.votes ?? res[0])
+          : Number(res);
+        this.data.votes.push(voteRow);
+        if (ch) ch.votes = Number.isFinite(newCount) ? newCount : (ch.votes || 0) + 1;
+        saveCache(this.data);
+        return { ok: true };
+      } catch (e) {
+        const msg = String((e && e.message) || e);
+        if (msg.includes('vtr_daily_limit')) return { ok: false, reason: 'no-votes' };
+        if (msg.includes('vtr_already')) return { ok: false, reason: 'already' };
+        if (!/404|PGRST202/i.test(msg)) {
+          // تابع هست ولی خطای دیگری داد؛ رأی ثبت نشده است
+          console.warn('cast_vote خطا داد:', msg);
+          return { ok: false, reason: 'error' };
+        }
+        console.warn('cast_vote در دسترس نیست؛ مسیر قدیمی:', msg);
+      }
+
+      // مسیر قدیمی (فقط تا وقتی sql/security_hardening.sql اجرا نشده)
       const nextVotes = (ch?.votes || 0) + 1;
 
       try {
@@ -171,12 +254,7 @@
         console.warn('ثبت آنلاین رأی ناموفق بود؛ ذخیره محلی:', e);
       }
 
-      this.data.votes.push({
-        channel_id: Number(channelId),
-        user_id: this.userId,
-        date: todayKey(),
-        created_at: new Date().toISOString(),
-      });
+      this.data.votes.push(voteRow);
       if (ch) ch.votes = nextVotes;
 
       saveCache(this.data);
@@ -272,15 +350,22 @@
         if (d && d >= cutoffDay) voteCounts[v.channel_id] = (voteCounts[v.channel_id] || 0) + 1;
       });
 
-      // کلیک یکتای بازه: هر visitor برای هر کانال فقط یک بار، فیلتر با created_at
+      // کلیک یکتای بازه: از آمار تجمیعی تابع SQL؛ اگر نبود، از ردیف‌های خام
+      const statMap = this.data.clickStats
+        ? (period === 'day' ? this.data.clickStats.day
+          : period === 'week' ? this.data.clickStats.week
+          : this.data.clickStats.month)
+        : null;
       const clickVisitors = {};
-      (this.data.clicks || []).forEach(c => {
-        const t = new Date(c.created_at || Date.now());
-        if (t < cutoff) return;
-        const key = String(c.channel_id);
-        if (!clickVisitors[key]) clickVisitors[key] = new Set();
-        clickVisitors[key].add(c.visitor || '');
-      });
+      if (!statMap) {
+        (this.data.clicks || []).forEach(c => {
+          const t = new Date(c.created_at || Date.now());
+          if (t < cutoff) return;
+          const key = String(c.channel_id);
+          if (!clickVisitors[key]) clickVisitors[key] = new Set();
+          clickVisitors[key].add(c.visitor || '');
+        });
+      }
 
       // تازگی آخرین پست (۲۰ نمره): ≤۱ روز کامل؛ ۱ تا ۷ روز نزولی تا ۵؛ ۷ تا ۳۰ روز نزولی تا ۰
       function freshnessScore(lastPostAt) {
@@ -306,7 +391,9 @@
       return this.data.channels
         .map(c => {
           const votesPeriod = voteCounts[c.id] || 0;
-          const clicksPeriod = (clickVisitors[String(c.id)] || new Set()).size;
+          const clicksPeriod = statMap
+            ? (statMap[String(c.id)] || 0)
+            : (clickVisitors[String(c.id)] || new Set()).size;
 
           // انگیجمنت: اگر اعضا هنوز همگام نشده‌اند (member_count=0) نمره‌اش صفر است
           const members = Number(c.member_count || 0);
