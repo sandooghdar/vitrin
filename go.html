@@ -71,11 +71,26 @@
     ]);
     if (!r.ok && r.status !== 409) throw new Error('HTTP ' + r.status);
     // ۴۰۹ = کلیک تکراری همین بازدیدکننده برای همین کانال؛ قبلاً ثبت شده، پس موفق است
-    location.replace(link);
+    location.replace(appLink(link));
   } catch (e) {
     // نمایش خطا روی صفحه برای تشخیص بدون کنسول، سپس انتقال
     errBox.textContent = 'ثبت کلیک ناموفق بود: ' + e.message + ' (در حال انتقال…)';
-    setTimeout(function () { location.replace(link); }, 3000);
+    setTimeout(function () { location.replace(appLink(link)); }, 3000);
+  }
+
+  // باز کردن اپلیکیشن ایتا به‌جای نسخهٔ وب: لینک intent اندروید با
+  // fallback مرورگر؛ اگر ایتا نصب باشد اپ باز می‌شود، وگرنه همان لینک
+  // https در مرورگر (رفتار قبلی).
+  function appLink(url) {
+    try {
+      const u = new URL(url);
+      if (u.hostname === 'eitaa.com' || u.hostname.endsWith('.eitaa.com')) {
+        return 'intent://' + u.host + u.pathname + u.search +
+          '#Intent;scheme=https;package=ir.eitaa.messenger;S.browser_fallback_url=' +
+          encodeURIComponent(url) + ';end';
+      }
+    } catch (e) {}
+    return url;
   }
 })();
 </script>

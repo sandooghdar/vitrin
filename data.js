@@ -208,10 +208,17 @@
       // قفل تراکنشی + افزایش شمارنده در همان تراکنش). مسیر قدیمی
       // (INSERT + PATCH مرورگری) حذف شده است: اگر RPC در دسترس نباشد،
       // رأی ثبت نمی‌شود و خطا می‌دهد.
+      // مهم: cast_vote چون داده می‌نویسد VOLATILE است و PostgREST
+      // فراخوانی GET روی تابع VOLATILE را با خطای 405 رد می‌کند؛
+      // پس فراخوانی باید POST با بدنهٔ JSON باشد.
       try {
-        const res = await api(
-          `rpc/cast_vote?p_channel_id=${encodeURIComponent(channelId)}&p_visitor=${encodeURIComponent(this.userId)}`
-        );
+        const res = await api('rpc/cast_vote', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_channel_id: Number(channelId),
+            p_visitor: this.userId,
+          }),
+        });
         const newCount = Array.isArray(res)
           ? Number(res[0]?.cast_vote ?? res[0]?.votes ?? res[0])
           : Number(res);

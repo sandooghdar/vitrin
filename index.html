@@ -730,6 +730,7 @@
         updateVotePill();
         if (result.reason === 'already') showToast('قبلاً رأی داده بودی');
         else if (result.reason === 'no-votes') showToast('سهم امروزت تمام شد');
+        else showToast('رأی ثبت نشد. دوباره تلاش کن');
       } else {
         const card = btn.closest('.card--real');
         if (card) card.dataset.votes = prev + 1;
