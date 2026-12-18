@@ -46,6 +46,9 @@ html, body {
   font-family: 'Vazirmatn', system-ui, -apple-system, Tahoma, sans-serif;
   background: var(--bg); color: var(--text);
   line-height: 1.7; -webkit-font-smoothing: antialiased;
+  /* ضمانت سراسری: هیچ عنصری نباید بتواند صفحه را افقی جابه‌جا کند؛
+     سرریز احتمالی بریده می‌شود بدون اینکه صفحه اسکرول افقی بگیرد. */
+  overflow-x: clip;
 }
 body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 a { color: inherit; text-decoration: none; }

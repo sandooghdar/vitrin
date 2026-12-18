@@ -69,7 +69,8 @@
       recordClick(),
       new Promise((_, rej) => setTimeout(() => rej(new Error('مهلت ثبت تمام شد')), 2500)),
     ]);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.ok && r.status !== 409) throw new Error('HTTP ' + r.status);
+    // ۴۰۹ = کلیک تکراری همین بازدیدکننده برای همین کانال؛ قبلاً ثبت شده، پس موفق است
     location.replace(link);
   } catch (e) {
     // نمایش خطا روی صفحه برای تشخیص بدون کنسول، سپس انتقال
