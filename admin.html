@@ -94,7 +94,7 @@
   <div id="login" class="container">
     <div class="card">
       <h1>پنل مدیریت ویترینم</h1>
-      <p>رمز ادمین را وارد کنید. رمز فقط در همین تب (sessionStorage) می‌ماند و با بستن صفحه پاک می‌شود. <span class="muted" id="verTag">نسخهٔ پنل: ۲</span></p>
+      <p>رمز ادمین را وارد کنید. رمز فقط در همین تب (sessionStorage) می‌ماند و با بستن صفحه پاک می‌شود. <span class="muted" id="verTag">نسخهٔ پنل: ۳ (خواندن رایگان)</span></p>
       <input type="password" id="pwd" placeholder="رمز ادمین" autocomplete="current-password">
       <div class="err" id="loginErr"></div>
       <button class="primary" id="loginBtn" style="width:100%;margin-top:8px">ورود</button>
@@ -106,7 +106,7 @@
     <header class="top">
       <div>
         <h1>پنل مدیریت ویترینم</h1>
-        <div class="sub">هر تازه‌سازی = ۱ فراخوانی از سهمیهٔ ماهانه؛ داده‌ها ۶۰ ثانیه کش می‌شوند</div>
+        <div class="sub">خواندن‌ها مستقیم از دیتابیس و رایگان‌اند؛ فقط تغییرات و گزارش‌ها ۱ فراخوانی از سهمیهٔ ماهانه می‌خورند</div>
       </div>
       <button id="refreshBtn">تازه‌سازی</button>
     </header>
@@ -136,6 +136,24 @@
         entertainment: { label: 'سرگرمی', color: '#8B5CF6' },
         news: { label: 'خبری', color: '#6B7280' },
       };
+      const API = CFG.API_URL || 'https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1';
+
+      // ── خواندن مستقیم از REST آریانت (رایگان؛ هیچ سهمیه‌ای نمی‌سوزد) ──
+      async function rest(path) {
+        const res = await fetch(`${API}/${path}`, {
+          headers: { apikey: ANON, Authorization: 'Bearer ' + ANON },
+        });
+        if (!res.ok) throw new Error('خطای خواندن از دیتابیس (HTTP ' + res.status + ')');
+        return res.json();
+      }
+      async function restCount(table, query) {
+        const res = await fetch(`${API}/${table}?${query}`, {
+          headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, Prefer: 'count=exact' },
+        });
+        if (!res.ok) throw new Error('خطای شمارش (HTTP ' + res.status + ')');
+        const total = (res.headers.get('content-range') || '').split('/')[1];
+        return total ? parseInt(total, 10) : 0;
+      }
       const PWD_KEY = 'vtr_admin_pwd';
       const CACHE_PREFIX = 'vtr_admin_cache_';
       const CACHE_TTL = 60000; // ۶۰ ثانیه
@@ -197,12 +215,68 @@
         el.style.color = isError ? 'var(--red)' : 'var(--muted)';
       }
 
-      // ── تب داشبورد ──
+      // ── تب داشبورد (خواندن مستقیم REST — رایگان) ──
       async function renderDash() {
         setStatus('در حال خواندن آمار…');
-        const { stats: s } = await callAdmin('stats');
+        const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tehran' });
+        const [channels, votesTotal, clicksTotal, needs, todayVotes, recentVotes, recentClicks] =
+          await Promise.all([
+            rest('channels?select=id,name,category,status,member_count,votes,created_at&order=id.asc'),
+            restCount('votes', 'select=*'),
+            restCount('clicks', 'select=*'),
+            rest('needs?select=id,title,category,status,created_at&order=created_at.desc'),
+            rest('votes?select=channel_id&date=eq.' + today),
+            rest('votes?select=channel_id,date,created_at&order=created_at.desc&limit=10'),
+            rest('clicks?select=channel_id,visitor,created_at&order=created_at.desc&limit=10'),
+          ]);
+        const byStatus = { pending: 0, verified: 0, reported: 0 };
+        const byLeague = { nou: 0, ost: 0, sep: 0, unknown: 0 };
+        for (const c of channels) {
+          const st = String(c.status || 'pending');
+          if (st in byStatus) byStatus[st]++;
+          const m = Number(c.member_count) || 0;
+          if (m <= 0) byLeague.unknown++;
+          else if (m < 500) byLeague.nou++;
+          else if (m < 5000) byLeague.ost++;
+          else byLeague.sep++;
+        }
+        const needsOpen = needs.filter(n => n.status === 'open').length;
+        const tally = new Map();
+        for (const v of todayVotes) {
+          const id = Number(v.channel_id);
+          tally.set(id, (tally.get(id) || 0) + 1);
+        }
+        let winnerId = null, winnerVotes = 0;
+        for (const [id, cnt] of tally) if (cnt > winnerVotes) { winnerVotes = cnt; winnerId = id; }
+        let winner = null;
+        if (winnerId !== null) {
+          const w = channels.find(c => Number(c.id) === winnerId);
+          if (w) winner = { name: w.name, votes_today: winnerVotes };
+        }
+        if (!winner && channels.length) {
+          const top = [...channels].sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))[0];
+          winner = { name: top.name, votes_today: 0, fallback: true };
+        }
+        const nameOf = id => {
+          const c = channels.find(x => Number(x.id) === Number(id));
+          return c ? c.name : `کانال #${String(id)}`;
+        };
+        const s = {
+          channels_total: channels.length,
+          byStatus, byLeague,
+          votes_total: votesTotal,
+          clicks_unique: clicksTotal,
+          needs_open: needsOpen,
+          needs_total: needs.length,
+          winner,
+          recent: {
+            votes: recentVotes.map(v => ({ channel: nameOf(v.channel_id), date: v.date })),
+            clicks: recentClicks.map(c => ({ channel: nameOf(c.channel_id), at: c.created_at })),
+            needs: needs.slice(0, 10),
+          },
+        };
         setStatus('');
-        const winner = s.winner
+        const winnerCard = s.winner
           ? `<div class="card winner"><span class="medal">🏆</span>
              <div><b>${esc(s.winner.name)}</b>
              <div class="muted">${s.winner.fallback ? 'برندهٔ امروز هنوز رأی ندارد؛ پیشتاز کل' : fa(s.winner.votes_today) + ' رأی امروز'}</div></div></div>`
@@ -213,13 +287,13 @@
             <div class="kpi"><b>${fa(s.votes_total)}</b><span>رأی کل</span></div>
             <div class="kpi"><b>${fa(s.clicks_unique)}</b><span>کلیک یکتا</span></div>
             <div class="kpi"><b>${fa(s.needs_open)}</b><span>نیاز باز</span></div>
-            <div class="kpi"><b>${fa(s.channels_by_status.verified)}</b><span>تأییدشده</span></div>
-            <div class="kpi warn"><b>${fa(s.reported_needs)}</b><span>نیاز گزارش‌شده</span></div>
+            <div class="kpi"><b>${fa(s.byStatus.verified)}</b><span>تأییدشده</span></div>
+            <div class="kpi"><b>${fa(s.needs_total)}</b><span>کل نیازها</span></div>
           </div>
-          ${winner}
+          ${winnerCard}
           <h3 class="sec">لیگ‌ها</h3>
           <div class="card muted">
-            نوپا: ${fa(s.channels_by_league.nou)} · استوار: ${fa(s.channels_by_league.ost)} · سپیدار: ${fa(s.channels_by_league.sep)} · بدون آمار عضو: ${fa(s.channels_by_league.unknown)}
+            نوپا: ${fa(s.byLeague.nou)} · استوار: ${fa(s.byLeague.ost)} · سپیدار: ${fa(s.byLeague.sep)} · بدون آمار عضو: ${fa(s.byLeague.unknown)}
           </div>
           <h3 class="sec">فعالیت اخیر</h3>
           <div class="card">
@@ -242,10 +316,11 @@
           </div>`;
       }
 
-      // ── تب کانال‌ها ──
+      // ── تب کانال‌ها (خواندن مستقیم REST — رایگان) ──
       async function renderChannels() {
         setStatus('در حال خواندن کانال‌ها…');
-        const { channels } = await callAdmin('listChannels');
+        const channels = await rest('channels?select=*&order=id.asc');
+        channelsCache = channels;
         setStatus('');
         document.getElementById('view').innerHTML = channels.map(c => {
           const initial = esc(c.avatar_char || (c.name || '?').slice(0, 1));
@@ -288,21 +363,39 @@
         </div>`;
       }
 
-      // ── تب نیازها ──
+      // ── تب نیازها (خواندن رایگان؛ گزارش‌های تخلف فقط با درخواست، از تابع) ──
+      let reportsMap = null;
       async function renderNeeds() {
         setStatus('در حال خواندن نیازها…');
-        const { needs } = await callAdmin('listNeeds');
+        const [needs, answers] = await Promise.all([
+          rest('needs?select=*&order=created_at.desc'),
+          rest('need_answers?select=need_id'),
+        ]);
+        const ansCount = new Map();
+        for (const a of answers) {
+          const id = Number(a.need_id);
+          ansCount.set(id, (ansCount.get(id) || 0) + 1);
+        }
         setStatus('');
-        document.getElementById('view').innerHTML = needs.map(n =>
-          `<div class="row" data-id="${n.id}">
+        const repSection = `<div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="muted">گزارش‌های تخلف (دریافتش ۱ فراخوانی از سهمیه دارد)</span>
+            <button data-act="loadReports">${reportsMap ? 'به‌روزرسانی گزارش‌ها' : 'دریافت گزارش‌ها'}</button>
+          </div>
+          ${reportsMap ? ([...reportsMap.values()].length
+            ? [...reportsMap.values()].sort((a, b) => b.count - a.count).map(g =>
+                `<div class="act-row"><span>${esc(g.title)} <span class="${g.count >= 3 ? 'reports-red' : 'muted'}">${fa(g.count)} گزارش</span></span><span class="when">${when(g.last)}</span></div>`).join('')
+            : '<div class="muted" style="margin-top:6px">هیچ گزارشی ثبت نشده است</div>')
+            : ''}</div>`;
+        document.getElementById('view').innerHTML = repSection + (needs.map(n => {
+          const rep = reportsMap && reportsMap.get(Number(n.id));
+          return `<div class="row" data-id="${n.id}">
             <div class="head">
               <div class="info">
                 <b>${esc(n.title)}</b>
-                <span class="meta">${catLabel(n.category)} · ${fa(n.answers)} پاسخ ·
-                  <span class="${n.reports >= 3 ? 'reports-red' : ''}">${fa(n.reports)} گزارش</span>
-                  ${n.location ? ' · ' + esc(n.location) : ''}</span>
+                <span class="meta">${catLabel(n.category)} · ${fa(ansCount.get(Number(n.id)) || 0)} پاسخ${rep ? ` · <span class="reports-red">${fa(rep.count)} گزارش</span>` : ''}${n.location ? ' · ' + esc(n.location) : ''}</span>
               </div>
-              <span class="chip ${n.reports >= 3 ? 'rep3' : esc(n.status)}">${n.reports >= 3 ? 'گزارش‌شده' : statusFa[n.status] || esc(n.status)}</span>
+              <span class="chip ${rep && rep.count >= 3 ? 'rep3' : esc(n.status)}">${rep && rep.count >= 3 ? 'گزارش‌شده' : statusFa[n.status] || esc(n.status)}</span>
             </div>
             <div class="actions">
               <a class="button" href="need.html?id=${n.id}" target="_blank" rel="noopener" style="text-decoration:none;font-size:.72rem;padding:5px 10px;border:1px solid var(--line);border-radius:5px;color:var(--ink)">مشاهده</a>
@@ -311,8 +404,8 @@
                 : `<button data-act="show" class="green">نمایش</button>`}
               <button data-act="delNeed" class="danger">حذف</button>
             </div>
-          </div>`
-        ).join('') || '<div class="card muted">نیازی ثبت نشده است.</div>';
+          </div>`;
+        }).join('') || '<div class="card muted">نیازی ثبت نشده است.</div>');
       }
 
       // ── رویدادهای کلیک ──
@@ -325,6 +418,17 @@
         const act = btn.dataset.act;
 
         try {
+          if (act === 'loadReports') {
+            btn.disabled = true;
+            const { reports } = await callAdmin('listReports', {}, false);
+            reportsMap = new Map();
+            for (const r of reports) {
+              reportsMap.set(Number(r.need_id), { title: r.title, count: r.count, last: r.last_report });
+            }
+            setStatus('گزارش‌ها دریافت شد ✓');
+            renderNeeds();
+            return;
+          }
           if (act === 'edit') {
             const c = channelsCache.find(x => x.id === id);
             if (c) openEdit(row, c);
@@ -341,7 +445,7 @@
               link: f.querySelector('[name=link]').value,
             }, false);
             setStatus('ذخیره شد ✓');
-            cacheBust = true; renderChannels(); cacheBust = false;
+            renderChannels();
             return;
           }
           if (act === 'verify' || act === 'report' || act === 'pending') {
@@ -349,7 +453,7 @@
             const status = act === 'verify' ? 'verified' : act === 'report' ? 'reported' : 'pending';
             await callAdmin('setChannelStatus', { id, status }, false);
             setStatus('وضعیت عوض شد ✓');
-            cacheBust = true; renderChannels(); cacheBust = false;
+            renderChannels();
             return;
           }
           if (act === 'del') {
@@ -357,14 +461,14 @@
             btn.disabled = true;
             await callAdmin('deleteChannel', { id }, false);
             setStatus('کانال حذف شد ✓');
-            cacheBust = true; renderChannels(); cacheBust = false;
+            renderChannels();
             return;
           }
           if (act === 'hide' || act === 'show') {
             btn.disabled = true;
             await callAdmin('setNeedStatus', { id, status: act === 'hide' ? 'hidden' : 'open' }, false);
             setStatus('وضعیت نیاز عوض شد ✓');
-            cacheBust = true; renderNeeds(); cacheBust = false;
+            renderNeeds();
             return;
           }
           if (act === 'delNeed') {
@@ -372,7 +476,7 @@
             btn.disabled = true;
             await callAdmin('deleteNeed', { id }, false);
             setStatus('نیاز حذف شد ✓');
-            cacheBust = true; renderNeeds(); cacheBust = false;
+            renderNeeds();
             return;
           }
         } catch (err) {
@@ -394,18 +498,15 @@
       async function load() {
         try {
           if (tab === 'dash') await renderDash();
-          else if (tab === 'channels') {
-            await renderChannels();
-            const { channels } = await callAdmin('listChannels');
-            channelsCache = channels;
-          } else if (tab === 'needs') await renderNeeds();
+          else if (tab === 'channels') await renderChannels();
+          else if (tab === 'needs') await renderNeeds();
         } catch (err) {
           if (err.message !== 'رمز') setStatus('خطا: ' + err.message, true);
         }
       }
 
       document.getElementById('refreshBtn').addEventListener('click', () => {
-        cacheBust = true; load(); cacheBust = false;
+        load(); // خواندن‌ها رایگان‌اند؛ تازه‌سازی سهمیه نمی‌سوزاند
       });
 
       document.getElementById('logoutBtn').addEventListener('click', () => {
