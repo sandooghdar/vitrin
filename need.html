@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>جزئیات نیاز — بازار نیاز ویترینم</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .need-page { padding: 16px 0 100px; }
+    .back-link { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8125rem; color: var(--muted); margin-bottom: 12px; text-decoration: none; }
+    .back-link:hover { color: var(--text); }
+
+    .need-detail {
+      background: var(--cat-tint, var(--surface));
+      border: 1px solid var(--cat-border, var(--border));
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .need-detail__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+    .need-detail__title { font-size: 1.125rem; font-weight: 800; margin: 0; line-height: 1.5; }
+    .need-detail__cat { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 3px 10px; border-radius: var(--radius); color: #fff; background: var(--cat-color); flex-shrink: 0; }
+    .need-detail__desc { font-size: 0.875rem; color: var(--text-2); line-height: 1.7; margin: 0 0 10px; white-space: pre-wrap; }
+    .need-detail__meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8125rem; color: var(--muted); }
+    .need-detail__meta span { display: inline-flex; align-items: center; gap: 4px; }
+    .need-detail__meta svg { width: 13px; height: 13px; }
+
+    .need-detail[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: var(--tint-shopping);      --cat-border: var(--border-shopping); }
+    .need-detail[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: var(--tint-service);       --cat-border: var(--border-service); }
+    .need-detail[data-cat="education"]     { --cat-color: #10B981; --cat-tint: var(--tint-education);     --cat-border: var(--border-education); }
+    .need-detail[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: var(--tint-entertainment); --cat-border: var(--border-entertainment); }
+    .need-detail[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: var(--tint-news);          --cat-border: var(--border-news); }
+
+    .section { margin-bottom: 20px; }
+    .section-title { font-size: 0.9375rem; font-weight: 800; margin: 0 0 10px; }
+
+    .suggested-list { display: grid; gap: 8px; }
+    .suggested-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 12px;
+      text-decoration: none; color: inherit;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .suggested-item:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .suggested-item__avatar {
+      width: 38px; height: 38px; border-radius: var(--radius);
+      display: grid; place-items: center; overflow: hidden;
+      background: var(--sc, #6B7280); color: #fff; font-weight: 700; font-size: 0.9375rem;
+      flex-shrink: 0;
+    }
+    .suggested-item__avatar[data-cat="shopping"]      { --sc: #F97316; }
+    .suggested-item__avatar[data-cat="service"]       { --sc: #3B82F6; }
+    .suggested-item__avatar[data-cat="education"]     { --sc: #10B981; }
+    .suggested-item__avatar[data-cat="entertainment"] { --sc: #8B5CF6; }
+    .suggested-item__avatar[data-cat="news"]          { --sc: #6B7280; }
+    .suggested-item__avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .suggested-item__info { flex: 1; min-width: 0; }
+    .suggested-item__name { font-size: 0.875rem; font-weight: 700; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .suggested-item__meta { font-size: 0.75rem; color: var(--muted); margin: 0; }
+    .suggested-item__go { font-size: 0.75rem; color: var(--muted); flex-shrink: 0; }
+
+    .answers-list { display: flex; flex-direction: column; gap: 8px; }
+    .answer-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px;
+    }
+    .answer-item__head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .answer-item__avatar {
+      width: 32px; height: 32px; border-radius: var(--radius);
+      display: grid; place-items: center; overflow: hidden;
+      background: var(--text-2); color: #fff; font-weight: 700; font-size: 0.8125rem;
+      flex-shrink: 0;
+    }
+    .answer-item__avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .answer-item__name { font-size: 0.875rem; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .answer-item__time { font-size: 0.75rem; color: var(--muted); flex-shrink: 0; }
+    .answer-item__msg { font-size: 0.875rem; color: var(--text-2); line-height: 1.7; margin: 0 0 8px; white-space: pre-wrap; }
+    .answer-item__go {
+      display: inline-block; font-size: 0.8125rem; font-weight: 600;
+      color: #F97316; text-decoration: none;
+    }
+
+    .empty-answers { text-align: center; padding: 20px 12px; color: var(--muted); font-size: 0.875rem; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); }
+
+    .fab-answer {
+      position: fixed; bottom: calc(84px + env(safe-area-inset-bottom));
+      left: 50%; transform: translateX(-50%);
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #fff; font-weight: 700; font-size: 0.875rem; white-space: nowrap;
+      padding: 12px 20px; border: none; border-radius: var(--radius);
+      box-shadow: var(--shadow-lg); cursor: pointer;
+      z-index: 25;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: none; place-items: center; z-index: 60;
+      padding: 20px;
+    }
+    .modal-backdrop.show { display: grid; }
+    .modal {
+      background: var(--surface); border-radius: var(--radius);
+      width: 100%; max-width: 460px; padding: 20px;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 1rem; }
+    .modal .field { margin-bottom: 12px; }
+    .modal .field label { display: block; font-size: 0.8125rem; font-weight: 600; margin-bottom: 5px; color: var(--text-2); }
+    .modal .field select, .modal .field textarea {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 12px;
+      font-family: inherit; font-size: 0.875rem; color: var(--text); outline: none;
+    }
+    .modal .field select { height: 42px; }
+    .modal .field textarea { min-height: 80px; resize: vertical; line-height: 1.7; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .modal-actions button {
+      flex: 1; height: 42px; border-radius: var(--radius);
+      font-family: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+      border: none;
+    }
+    .btn-primary { background: var(--text); color: var(--surface); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); }
+    .modal-note { font-size: 0.75rem; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+
+    .hide-action { font-size: 0.75rem; color: var(--muted); background: transparent; border: none; padding: 4px 0; text-decoration: underline; cursor: pointer; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <main class="container need-page" id="needRoot">
+    <a class="back-link" href="needs.html">← بازگشت به بازار نیاز</a>
+    <div id="needContainer">
+      <p style="color: var(--muted); text-align: center; padding: 40px 0;">در حال بارگذاری...</p>
+    </div>
+  </main>
+
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>ویترین</span>
+      </a>
+      <a class="nav-item active" href="needs.html" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>نیازها</span>
+      </a>
+      <a class="nav-item nav-item--cta" href="register.html" aria-label="ثبت کانال">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      </a>
+      <a class="nav-item" href="ranking.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+        <span>رتبه‌بندی</span>
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>من</span>
+      </a>
+    </div>
+  </nav>
+
+  <button class="fab-answer" id="fabAnswer" hidden>من کانال دارم، پاسخ می‌دهم</button>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3>پاسخ به نیاز</h3>
+      <div class="field">
+        <label for="modalChannel">کانال من</label>
+        <select id="modalChannel"><option value="">در حال بارگذاری...</option></select>
+      </div>
+      <div class="field">
+        <label for="modalMessage">متن پاسخ (اختیاری)</label>
+        <textarea id="modalMessage" maxlength="300" placeholder="اگر توضیحی داری اینجا بنویس..."></textarea>
+      </div>
+      <p class="modal-note">توجه: در نسخهٔ فعلی، هر کاربر می‌تواند به نمایندگی از هر کانال پاسخ دهد. در نسخهٔ بعد، مالکیت کانال با کد یکبارمصرف تأیید خواهد شد.</p>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="modalCancel">انصراف</button>
+        <button class="btn-primary" id="modalSubmit">ثبت پاسخ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="needs-data.js"></script>
+  <script>
+    const FA = '۰۱۲۳۴۵۶۷۸۹';
+    const toFa = n => String(n).replace(/\d/g, d => FA[d]);
+
+    const needContainer = document.getElementById('needContainer');
+    const fabAnswer = document.getElementById('fabAnswer');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalChannel = document.getElementById('modalChannel');
+    const modalMessage = document.getElementById('modalMessage');
+    const modalCancel = document.getElementById('modalCancel');
+    const modalSubmit = document.getElementById('modalSubmit');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function catLabel(cat) {
+      const c = window.APP_CONFIG.CATEGORIES[cat];
+      return c ? c.label : cat;
+    }
+
+    function relativeTime(iso) {
+      if (!iso) return '';
+      const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+      if (diff < 60) return 'همین حالا';
+      if (diff < 3600) return `${toFa(Math.floor(diff / 60))} دقیقه پیش`;
+      if (diff < 86400) return `${toFa(Math.floor(diff / 3600))} ساعت پیش`;
+      if (diff < 604800) return `${toFa(Math.floor(diff / 86400))} روز پیش`;
+      return `${toFa(Math.floor(diff / 604800))} هفته پیش`;
+    }
+
+    function getQueryParam(name) {
+      return new URLSearchParams(location.search).get(name);
+    }
+
+    function renderChannelItem(ch) {
+      const avatarInner = ch.avatar_url
+        ? `<img src="${escapeHtml(ch.avatar_url)}" alt="${escapeHtml(ch.name)}" referrerpolicy="no-referrer">`
+        : escapeHtml(ch.avatar_char || (ch.name || 'ک').slice(0, 1));
+
+      return `
+        <a class="suggested-item" href="go.html?id=${ch.id}">
+          <div class="suggested-item__avatar" data-cat="${ch.category || 'news'}">${avatarInner}</div>
+          <div class="suggested-item__info">
+            <h4 class="suggested-item__name">${escapeHtml(ch.name)}</h4>
+            <p class="suggested-item__meta">${escapeHtml(catLabel(ch.category))}</p>
+          </div>
+          <span class="suggested-item__go">مشاهده ←</span>
+        </a>
+      `;
+    }
+
+    function renderAnswerItem(ans, ch) {
+      if (!ch) {
+        return `<div class="answer-item"><p class="answer-item__msg">کانال مرتبط با این پاسخ در دسترس نیست.</p></div>`;
+      }
+      const avatarInner = ch.avatar_url
+        ? `<img src="${escapeHtml(ch.avatar_url)}" alt="${escapeHtml(ch.name)}" referrerpolicy="no-referrer">`
+        : escapeHtml(ch.avatar_char || (ch.name || 'ک').slice(0, 1));
+
+      const verifiedBadge = ch.status === 'verified'
+        ? `<span title="کانال تأییدشده" style="color: var(--ok); font-size: 0.75rem;">✓</span>`
+        : '';
+
+      return `
+        <div class="answer-item">
+          <div class="answer-item__head">
+            <div class="answer-item__avatar">${avatarInner}</div>
+            <div class="answer-item__name">${escapeHtml(ch.name)} ${verifiedBadge}</div>
+            <div class="answer-item__time">${relativeTime(ans.created_at)}</div>
+          </div>
+          ${ans.message ? `<p class="answer-item__msg">${escapeHtml(ans.message)}</p>` : ''}
+          <a class="answer-item__go" href="go.html?id=${ch.id}">مشاهده کانال ←</a>
+        </div>
+      `;
+    }
+
+    let currentNeed = null;
+
+    async function loadAll() {
+      const id = getQueryParam('id');
+      if (!id) {
+        needContainer.innerHTML = `<p style="color: var(--err);">شناسهٔ نیاز نامعتبر است.</p>`;
+        return;
+      }
+
+      try {
+        const need = await NeedsStore.getNeed(id);
+        if (!need) {
+          needContainer.innerHTML = `<p style="color: var(--err);">این نیاز پیدا نشد.</p>`;
+          return;
+        }
+        if (need.status === 'hidden') {
+          needContainer.innerHTML = `<p style="color: var(--err);">این نیاز در دسترس نیست.</p>`;
+          return;
+        }
+        currentNeed = need;
+
+        // پاسخ‌ها + اطلاعات کانال‌ها
+        const answers = await NeedsStore.getNeedAnswers(need.id);
+        const channelIds = [...new Set(answers.map(a => a.channel_id).filter(Boolean))];
+        const channelsMap = await NeedsStore.getChannelsByIds(channelIds);
+
+        // کانال‌های پیشنهادی هم‌دسته
+        const suggested = await NeedsStore.getChannelsByCategory(need.category, 5);
+
+        const answersHtml = answers.length
+          ? `<div class="answers-list">${answers.map(a => renderAnswerItem(a, channelsMap[a.channel_id])).join('')}</div>`
+          : `<div class="empty-answers">هنوز کانالی به این نیاز پاسخ نداده. اولین نفر باش!</div>`;
+
+        const suggestedHtml = suggested.length
+          ? `<div class="suggested-list">${suggested.map(renderChannelItem).join('')}</div>`
+          : `<div class="empty-answers">هنوز کانالی در این دسته‌بندی ثبت نشده.</div>`;
+
+        needContainer.innerHTML = `
+          <article class="need-detail" data-cat="${need.category || 'news'}">
+            <div class="need-detail__top">
+              <h1 class="need-detail__title">${escapeHtml(need.title)}</h1>
+              <span class="need-detail__cat">${escapeHtml(catLabel(need.category))}</span>
+            </div>
+            ${need.description ? `<p class="need-detail__desc">${escapeHtml(need.description)}</p>` : ''}
+            <div class="need-detail__meta">
+              ${need.location ? `<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg> ${escapeHtml(need.location)}</span>` : ''}
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ${relativeTime(need.created_at)}</span>
+            </div>
+            <div>
+              <button class="hide-action" id="reportNeedBtn">گزارش این نیاز</button>
+            </div>
+          </article>
+
+          <section class="section">
+            <h2 class="section-title">کانال‌های پیشنهادی برای این نیاز</h2>
+            ${suggestedHtml}
+          </section>
+
+          <section class="section">
+            <h2 class="section-title">پاسخ کانال‌ها (${toFa(answers.length)})</h2>
+            ${answersHtml}
+          </section>
+        `;
+
+        // دکمهٔ گزارش
+        const reportBtn = document.getElementById('reportNeedBtn');
+        reportBtn?.addEventListener('click', async () => {
+          const ok = await NeedsStore.reportNeed(need.id);
+          if (ok) {
+            showToast('گزارش ثبت شد. ممنون که کمک کردی!');
+            reportBtn.disabled = true;
+            reportBtn.textContent = 'گزارش ثبت شد ✓';
+          } else {
+            showToast('خطا در ثبت گزارش.');
+          }
+        });
+
+        // نمایش دکمهٔ پاسخ شناور
+        fabAnswer.hidden = false;
+
+      } catch (exc) {
+        console.error(exc);
+        needContainer.innerHTML = `<p style="color: var(--err);">خطا در دریافت اطلاعات. اتصال را چک کن.</p>`;
+      }
+    }
+
+    // مودال پاسخ
+    fabAnswer.addEventListener('click', async () => {
+      modalBackdrop.classList.add('show');
+      modalChannel.innerHTML = '<option value="">در حال بارگذاری...</option>';
+      modalMessage.value = '';
+      try {
+        const channels = await NeedsStore.getAllChannels(100);
+        if (!channels.length) {
+          modalChannel.innerHTML = '<option value="">هیچ کانالی ثبت نشده</option>';
+          return;
+        }
+        modalChannel.innerHTML = '<option value="">انتخاب کن...</option>' +
+          channels.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      } catch (exc) {
+        modalChannel.innerHTML = '<option value="">خطا در بارگذاری</option>';
+      }
+    });
+
+    modalCancel.addEventListener('click', () => modalBackdrop.classList.remove('show'));
+
+    modalSubmit.addEventListener('click', async () => {
+      const channelId = modalChannel.value;
+      if (!channelId) { showToast('کانال را انتخاب کن'); return; }
+
+      modalSubmit.disabled = true;
+      modalSubmit.textContent = 'در حال ثبت...';
+
+      try {
+        await NeedsStore.answerNeed({
+          need_id: currentNeed.id,
+          channel_id: channelId,
+          message: modalMessage.value.trim(),
+        });
+        modalBackdrop.classList.remove('show');
+        showToast('پاسخ ثبت شد ✓');
+        await loadAll();
+      } catch (exc) {
+        console.error(exc);
+        showToast('خطا در ثبت پاسخ.');
+      } finally {
+        modalSubmit.disabled = false;
+        modalSubmit.textContent = 'ثبت پاسخ';
+      }
+    });
+
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) modalBackdrop.classList.remove('show');
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>

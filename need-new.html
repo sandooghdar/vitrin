@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ثبت نیاز — بازار نیاز ویترینم</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .form-wrap { padding: 16px 0 24px; }
+    .form-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 4px; }
+    .form-sub { font-size: 0.8125rem; color: var(--muted); margin: 0 0 20px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.8125rem; font-weight: 600; margin-bottom: 5px; color: var(--text-2); }
+    .field input, .field select, .field textarea {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 12px;
+      font-family: inherit; font-size: 0.875rem; color: var(--text); outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .field input, .field select { height: 42px; }
+    .field textarea { min-height: 90px; resize: vertical; line-height: 1.7; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--text); box-shadow: 0 0 0 2px rgba(26,29,35,0.06); }
+    .field .hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .field .err { font-size: 0.75rem; color: var(--err); margin-top: 4px; display: none; }
+    .field.invalid input, .field.invalid select, .field.invalid textarea { border-color: var(--err); }
+    .field.invalid .err { display: block; }
+    .submit-btn {
+      width: 100%; height: 46px;
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #fff; font-weight: 700; font-size: 0.9375rem;
+      border: none; border-radius: var(--radius); cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .submit-btn:hover { opacity: 0.95; }
+    .submit-btn:active { transform: scale(0.98); }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .back-link { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8125rem; color: var(--muted); margin-bottom: 12px; text-decoration: none; }
+    .back-link:hover { color: var(--text); }
+    .quota-note { font-size: 0.75rem; color: var(--muted); margin-top: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">بازار نیاز <small>ثبت نیاز جدید</small></h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="container form-wrap">
+    <a class="back-link" href="needs.html">← بازگشت به بازار نیاز</a>
+
+    <h2 class="form-title">نیازت را بگو</h2>
+    <p class="form-sub">نیازت را بنویس تا کانال‌های هم‌دسته ببینند و پاسخ بدهند.</p>
+
+    <form id="needForm" novalidate>
+      <div class="field" id="f-title">
+        <label for="title">عنوان نیاز</label>
+        <input type="text" id="title" maxlength="80" placeholder="مثال: دنبال کانال خرید و فروش موبایل دست دوم" required>
+        <div class="hint"><span id="titleCount">۰</span> از ۸۰ حرف (حداقل ۱۰ حرف)</div>
+        <div class="err">عنوان باید بین ۱۰ تا ۸۰ حرف باشد.</div>
+      </div>
+
+      <div class="field" id="f-category">
+        <label for="category">دسته‌بندی</label>
+        <select id="category" required>
+          <option value="">انتخاب کن...</option>
+        </select>
+        <div class="err">دسته‌بندی را انتخاب کن.</div>
+      </div>
+
+      <div class="field" id="f-description">
+        <label for="description">توضیح (اختیاری)</label>
+        <textarea id="description" maxlength="300" placeholder="جزئیات بیشتری بنویس؛ مثلاً شهر، بودجه، نوع کالا..."></textarea>
+        <div class="hint"><span id="descCount">۰</span> از ۳۰۰ حرف</div>
+        <div class="err">توضیح حداکثر ۳۰۰ حرف.</div>
+      </div>
+
+      <div class="field" id="f-location">
+        <label for="location">موقعیت جغرافیایی (اختیاری)</label>
+        <input type="text" id="location" maxlength="50" placeholder="مثال: اصفهان، تهران، شیراز">
+      </div>
+
+      <button type="submit" class="submit-btn" id="submitBtn">ثبت نیاز</button>
+      <p class="quota-note">سهمیهٔ روزانه: ۳ نیاز در ۲۴ ساعت</p>
+    </form>
+  </main>
+
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>ویترین</span>
+      </a>
+      <a class="nav-item active" href="needs.html" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>نیازها</span>
+      </a>
+      <a class="nav-item nav-item--cta" href="register.html" aria-label="ثبت کانال">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      </a>
+      <a class="nav-item" href="ranking.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+        <span>رتبه‌بندی</span>
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>من</span>
+      </a>
+    </div>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="needs-data.js"></script>
+  <script>
+    const FA = '۰۱۲۳۴۵۶۷۸۹';
+    const toFa = n => String(n).replace(/\d/g, d => FA[d]);
+
+    const form = document.getElementById('needForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const titleInput = document.getElementById('title');
+    const descInput = document.getElementById('description');
+    const catSelect = document.getElementById('category');
+    const titleCount = document.getElementById('titleCount');
+    const descCount = document.getElementById('descCount');
+    const toastEl = document.getElementById('toast');
+
+    Object.entries(window.APP_CONFIG.CATEGORIES).forEach(([k, v]) => {
+      const opt = document.createElement('option');
+      opt.value = k; opt.textContent = v.label;
+      catSelect.appendChild(opt);
+    });
+
+    titleInput.addEventListener('input', () => { titleCount.textContent = toFa(titleInput.value.length); });
+    descInput.addEventListener('input', () => { descCount.textContent = toFa(descInput.value.length); });
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
+    }
+
+    function markInvalid(id, invalid) {
+      document.getElementById(id).classList.toggle('invalid', invalid);
+    }
+
+    function validate() {
+      let ok = true;
+      const title = titleInput.value.trim();
+      const cat = catSelect.value;
+      const description = descInput.value.trim();
+      const location = document.getElementById('location').value.trim();
+
+      const titleOk = title.length >= 10 && title.length <= 80;
+      markInvalid('f-title', !titleOk); ok = ok && titleOk;
+
+      const catOk = !!cat;
+      markInvalid('f-category', !catOk); ok = ok && catOk;
+
+      const descOk = description.length <= 300;
+      markInvalid('f-description', !descOk); ok = ok && descOk;
+
+      return ok ? { title, category: cat, description, location } : null;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = validate();
+      if (!data) { showToast('چند مورد را درست پر کن'); return; }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'در حال بررسی سهمیه...';
+
+      try {
+        const usedToday = await NeedsStore.countNeeds24h();
+        if (usedToday >= 3) {
+          showToast('سهمیهٔ امروزت پر شد. فردا برگرد!');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'ثبت نیاز';
+          return;
+        }
+
+        submitBtn.textContent = 'در حال ثبت...';
+        const created = await NeedsStore.createNeed(data);
+
+        if (created && created.id) {
+          location.href = `need.html?id=${created.id}`;
+        } else {
+          throw new Error('no id');
+        }
+      } catch (exc) {
+        console.error(exc);
+        showToast('خطا در ثبت نیاز. دوباره تلاش کن.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'ثبت نیاز';
+      }
+    });
+  </script>
+</body>
+</html>
