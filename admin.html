@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>پنل مدیریت ویترینم</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <style>
+    :root {
+      --bg: #F6F7F9; --card: #FFFFFF; --ink: #1A1D23; --muted: #6B7280;
+      --line: #E5E7EB; --brand: #F97316; --green: #10B981; --red: #EF4444; --blue: #3B82F6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #12141A; --card: #1C1F27; --ink: #EDEEF0; --muted: #9CA3AF; --line: #2A2E38; }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { overflow-x: clip; }
+    body {
+      font-family: Vazirmatn, sans-serif; background: var(--bg); color: var(--ink);
+      padding: 14px 14px 40px; line-height: 1.7;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    header.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    header.top h1 { font-size: 1.05rem; }
+    header.top .sub { font-size: .72rem; color: var(--muted); }
+    button {
+      font-family: inherit; border: none; border-radius: 5px; cursor: pointer;
+      padding: 7px 12px; font-size: .8rem; background: var(--card); color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+    button.danger { color: var(--red); border-color: var(--red); }
+    button.green { color: var(--green); border-color: var(--green); }
+    button:disabled { opacity: .5; cursor: wait; }
+    input, select, textarea {
+      font-family: inherit; font-size: .85rem; width: 100%;
+      padding: 8px 10px; border-radius: 5px; border: 1px solid var(--line);
+      background: var(--card); color: var(--ink);
+    }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 12px; margin-bottom: 10px; }
+    .muted { color: var(--muted); font-size: .75rem; }
+    .err { color: var(--red); font-size: .8rem; margin: 8px 0; }
+    .ok { color: var(--green); font-size: .8rem; margin: 8px 0; }
+
+    /* ورود */
+    #login { max-width: 340px; margin: 60px auto 0; }
+    #login .card { padding: 20px; }
+    #login h1 { font-size: 1.1rem; margin-bottom: 4px; }
+    #login p { font-size: .78rem; color: var(--muted); margin-bottom: 14px; }
+
+    /* تب‌ها */
+    nav.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    nav.tabs button { flex: 1; padding: 9px 4px; }
+    nav.tabs button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+    /* داشبورد */
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 10px 8px; text-align: center; }
+    .kpi b { display: block; font-size: 1.25rem; }
+    .kpi span { font-size: .68rem; color: var(--muted); }
+    .kpi.warn b { color: var(--red); }
+    .winner { display: flex; align-items: center; gap: 10px; }
+    .winner .medal { font-size: 1.4rem; }
+    .act-row { display: flex; justify-content: space-between; gap: 8px; font-size: .78rem; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+    .act-row:last-child { border-bottom: none; }
+    .act-row .when { color: var(--muted); font-size: .7rem; white-space: nowrap; }
+    h3.sec { font-size: .85rem; margin: 14px 0 6px; }
+
+    /* ردیف‌های کانال و نیاز */
+    .row { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 10px; margin-bottom: 8px; }
+    .row .head { display: flex; align-items: center; gap: 8px; }
+    .row .avatar { width: 34px; height: 34px; border-radius: 5px; display: grid; place-items: center; color: #fff; font-weight: 700; flex-shrink: 0; overflow: hidden; }
+    .row .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .row .info { flex: 1; min-width: 0; }
+    .row .info b { font-size: .85rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row .meta { font-size: .7rem; color: var(--muted); }
+    .chip { font-size: .65rem; padding: 2px 7px; border-radius: 5px; flex-shrink: 0; }
+    .chip.pending { background: #FEF3C7; color: #92400E; }
+    .chip.verified { background: #D1FAE5; color: #065F46; }
+    .chip.reported, .chip.hidden { background: #FEE2E2; color: #991B1B; }
+    .chip.open { background: #D1FAE5; color: #065F46; }
+    .chip.rep3 { background: var(--red); color: #fff; }
+    .row .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .row .actions button { padding: 5px 10px; font-size: .72rem; }
+    .row .reports-red { color: var(--red); font-weight: 700; }
+    .edit-form { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); display: grid; gap: 6px; }
+    .edit-form label { font-size: .72rem; color: var(--muted); }
+    #status { text-align: center; font-size: .75rem; color: var(--muted); margin: 8px 0; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <!-- ورود -->
+  <div id="login" class="container">
+    <div class="card">
+      <h1>پنل مدیریت ویترینم</h1>
+      <p>رمز ادمین را وارد کنید. رمز فقط در همین تب (sessionStorage) می‌ماند و با بستن صفحه پاک می‌شود.</p>
+      <input type="password" id="pwd" placeholder="رمز ادمین" autocomplete="current-password">
+      <div class="err" id="loginErr"></div>
+      <button class="primary" id="loginBtn" style="width:100%;margin-top:8px">ورود</button>
+    </div>
+  </div>
+
+  <!-- پنل -->
+  <div id="panel" class="container" style="display:none">
+    <header class="top">
+      <div>
+        <h1>پنل مدیریت ویترینم</h1>
+        <div class="sub">هر تازه‌سازی = ۱ فراخوانی از سهمیهٔ ماهانه؛ داده‌ها ۶۰ ثانیه کش می‌شوند</div>
+      </div>
+      <button id="refreshBtn">تازه‌سازی</button>
+    </header>
+    <nav class="tabs">
+      <button data-tab="dash" class="active">داشبورد</button>
+      <button data-tab="channels">کانال‌ها</button>
+      <button data-tab="needs">نیازها</button>
+    </nav>
+    <div id="status"></div>
+    <main id="view"></main>
+    <button id="logoutBtn" style="width:100%;margin-top:16px">خروج (پاک کردن رمز از این مرورگر)</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const CFG = window.APP_CONFIG;
+      const PWD_KEY = 'vtr_admin_pwd';
+      const CACHE_PREFIX = 'vtr_admin_cache_';
+      const CACHE_TTL = 60000; // ۶۰ ثانیه
+
+      const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const when = iso => {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (isNaN(d)) return '';
+        return fa(d.toLocaleDateString('fa-IR', { month: 'numeric', day: 'numeric' })) + ' ' +
+               fa(d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }));
+      };
+      const catLabel = c => (CFG.CATEGORIES[c] || { label: c }).label;
+      const catColor = c => (CFG.CATEGORIES[c] || { color: '#6B7280' }).color;
+      const statusFa = { pending: 'در انتظار', verified: 'تأییدشده', reported: 'گزارش‌شده', open: 'باز', hidden: 'پنهان' };
+
+      let tab = 'dash';
+      let cacheBust = false;
+
+      // ── فراخوانی تابع ادمین (با کش ۶۰ ثانیه‌ای) ──
+      async function callAdmin(action, params = {}, useCache = true) {
+        const cacheKey = CACHE_PREFIX + action + JSON.stringify(params);
+        if (useCache && !cacheBust) {
+          try {
+            const hit = sessionStorage.getItem(cacheKey);
+            if (hit) {
+              const { at, data } = JSON.parse(hit);
+              if (Date.now() - at < CACHE_TTL) return data;
+            }
+          } catch (_) { /* کش در دسترس نیست؛ مستقیم برو */ }
+        }
+        const pwd = sessionStorage.getItem(PWD_KEY);
+        const res = await fetch(CFG.ADMIN_FUNCTION_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + CFG.ANON_KEY, // برای رد شدن از verify_jwt
+            'X-Admin-Password': pwd,
+          },
+          body: JSON.stringify({ action, ...params }),
+        });
+        const data = await res.json().catch(() => ({ ok: false, error: 'پاسخ نامعتبر از سرور' }));
+        if (res.status === 401) {
+          sessionStorage.removeItem(PWD_KEY);
+          location.reload();
+          throw new Error('رمز');
+        }
+        if (!data.ok) throw new Error(data.error || 'خطای ناشناخته');
+        if (useCache) {
+          try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), data })); } catch (_) {}
+        }
+        return data;
+      }
+
+      function setStatus(msg, isError) {
+        const el = document.getElementById('status');
+        el.textContent = msg || '';
+        el.style.color = isError ? 'var(--red)' : 'var(--muted)';
+      }
+
+      // ── تب داشبورد ──
+      async function renderDash() {
+        setStatus('در حال خواندن آمار…');
+        const { stats: s } = await callAdmin('stats');
+        setStatus('');
+        const winner = s.winner
+          ? `<div class="card winner"><span class="medal">🏆</span>
+             <div><b>${esc(s.winner.name)}</b>
+             <div class="muted">${s.winner.fallback ? 'برندهٔ امروز هنوز رأی ندارد؛ پیشتاز کل' : fa(s.winner.votes_today) + ' رأی امروز'}</div></div></div>`
+          : '';
+        document.getElementById('view').innerHTML = `
+          <div class="kpis">
+            <div class="kpi"><b>${fa(s.channels_total)}</b><span>کانال</span></div>
+            <div class="kpi"><b>${fa(s.votes_total)}</b><span>رأی کل</span></div>
+            <div class="kpi"><b>${fa(s.clicks_unique)}</b><span>کلیک یکتا</span></div>
+            <div class="kpi"><b>${fa(s.needs_open)}</b><span>نیاز باز</span></div>
+            <div class="kpi"><b>${fa(s.channels_by_status.verified)}</b><span>تأییدشده</span></div>
+            <div class="kpi warn"><b>${fa(s.reported_needs)}</b><span>نیاز گزارش‌شده</span></div>
+          </div>
+          ${winner}
+          <h3 class="sec">لیگ‌ها</h3>
+          <div class="card muted">
+            نوپا: ${fa(s.channels_by_league.nou)} · استوار: ${fa(s.channels_by_league.ost)} · سپیدار: ${fa(s.channels_by_league.sep)} · بدون آمار عضو: ${fa(s.channels_by_league.unknown)}
+          </div>
+          <h3 class="sec">فعالیت اخیر</h3>
+          <div class="card">
+            <div class="muted">آخرین رأی‌ها</div>
+            ${s.recent.votes.length ? s.recent.votes.map(v =>
+              `<div class="act-row"><span>${esc(v.channel)}</span><span class="when">${esc(v.date)}</span></div>`).join('')
+              : '<div class="muted">هنوز رأیی ثبت نشده</div>'}
+          </div>
+          <div class="card">
+            <div class="muted">آخرین کلیک‌ها</div>
+            ${s.recent.clicks.length ? s.recent.clicks.map(c =>
+              `<div class="act-row"><span>${esc(c.channel)}</span><span class="when">${when(c.at)}</span></div>`).join('')
+              : '<div class="muted">هنوز کلیکی ثبت نشده</div>'}
+          </div>
+          <div class="card">
+            <div class="muted">آخرین نیازها</div>
+            ${s.recent.needs.length ? s.recent.needs.map(n =>
+              `<div class="act-row"><span>${esc(n.title)}</span><span class="when">${when(n.at)}</span></div>`).join('')
+              : '<div class="muted">هنوز نیازی ثبت نشده</div>'}
+          </div>`;
+      }
+
+      // ── تب کانال‌ها ──
+      async function renderChannels() {
+        setStatus('در حال خواندن کانال‌ها…');
+        const { channels } = await callAdmin('listChannels');
+        setStatus('');
+        document.getElementById('view').innerHTML = channels.map(c => {
+          const initial = esc(c.avatar_char || (c.name || '?').slice(0, 1));
+          const avatar = c.avatar_url
+            ? `<img src="${esc(c.avatar_url)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${initial}'">`
+            : initial;
+          return `<div class="row" data-id="${c.id}">
+            <div class="head">
+              <div class="avatar" style="background:${catColor(c.category)}">${avatar}</div>
+              <div class="info">
+                <b>${esc(c.name)}</b>
+                <span class="meta">${catLabel(c.category)} · ${fa(c.member_count || 0)} عضو · ${fa(c.votes || 0)} رأی · کد: ${esc(c.verify_code || '—')}</span>
+              </div>
+              <span class="chip ${esc(c.status)}">${statusFa[c.status] || esc(c.status)}</span>
+            </div>
+            <div class="actions">
+              <button data-act="edit">ویرایش</button>
+              ${c.status !== 'verified' ? `<button data-act="verify" class="green">تأیید مالکیت</button>` : ''}
+              ${c.status !== 'reported' ? `<button data-act="report" class="danger">گزارش‌شده</button>` : ''}
+              ${c.status !== 'pending' ? `<button data-act="pending">در انتظار</button>` : ''}
+              <button data-act="del" class="danger">حذف</button>
+            </div>
+            <div class="edit-slot"></div>
+          </div>`;
+        }).join('') || '<div class="card muted">کانالی ثبت نشده است.</div>';
+      }
+
+      function openEdit(row, c) {
+        const slot = row.querySelector('.edit-slot');
+        if (slot.innerHTML) { slot.innerHTML = ''; return; }
+        slot.innerHTML = `<div class="edit-form">
+          <label>نام</label><input name="name" value="${esc(c.name)}">
+          <label>توضیح</label><textarea name="description" rows="3">${esc(c.description || '')}</textarea>
+          <label>دسته</label><select name="category">
+            ${Object.entries(CFG.CATEGORIES).map(([k, v]) =>
+              `<option value="${k}" ${c.category === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+          </select>
+          <label>لینک ایتا</label><input name="link" value="${esc(c.link || '')}" dir="ltr">
+          <button class="primary" data-act="save">ذخیره</button>
+        </div>`;
+      }
+
+      // ── تب نیازها ──
+      async function renderNeeds() {
+        setStatus('در حال خواندن نیازها…');
+        const { needs } = await callAdmin('listNeeds');
+        setStatus('');
+        document.getElementById('view').innerHTML = needs.map(n =>
+          `<div class="row" data-id="${n.id}">
+            <div class="head">
+              <div class="info">
+                <b>${esc(n.title)}</b>
+                <span class="meta">${catLabel(n.category)} · ${fa(n.answers)} پاسخ ·
+                  <span class="${n.reports >= 3 ? 'reports-red' : ''}">${fa(n.reports)} گزارش</span>
+                  ${n.location ? ' · ' + esc(n.location) : ''}</span>
+              </div>
+              <span class="chip ${n.reports >= 3 ? 'rep3' : esc(n.status)}">${n.reports >= 3 ? 'گزارش‌شده' : statusFa[n.status] || esc(n.status)}</span>
+            </div>
+            <div class="actions">
+              <a class="button" href="need.html?id=${n.id}" target="_blank" rel="noopener" style="text-decoration:none;font-size:.72rem;padding:5px 10px;border:1px solid var(--line);border-radius:5px;color:var(--ink)">مشاهده</a>
+              ${n.status === 'open'
+                ? `<button data-act="hide" class="danger">پنهان</button>`
+                : `<button data-act="show" class="green">نمایش</button>`}
+              <button data-act="delNeed" class="danger">حذف</button>
+            </div>
+          </div>`
+        ).join('') || '<div class="card muted">نیازی ثبت نشده است.</div>';
+      }
+
+      // ── رویدادهای کلیک ──
+      let channelsCache = [];
+      document.getElementById('view').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        const row = btn.closest('.row');
+        const id = parseInt(row.dataset.id, 10);
+        const act = btn.dataset.act;
+
+        try {
+          if (act === 'edit') {
+            const c = channelsCache.find(x => x.id === id);
+            if (c) openEdit(row, c);
+            return;
+          }
+          if (act === 'save') {
+            btn.disabled = true;
+            const f = row.querySelector('.edit-form');
+            await callAdmin('updateChannel', {
+              id,
+              name: f.querySelector('[name=name]').value,
+              description: f.querySelector('[name=description]').value,
+              category: f.querySelector('[name=category]').value,
+              link: f.querySelector('[name=link]').value,
+            }, false);
+            setStatus('ذخیره شد ✓');
+            cacheBust = true; renderChannels(); cacheBust = false;
+            return;
+          }
+          if (act === 'verify' || act === 'report' || act === 'pending') {
+            btn.disabled = true;
+            const status = act === 'verify' ? 'verified' : act === 'report' ? 'reported' : 'pending';
+            await callAdmin('setChannelStatus', { id, status }, false);
+            setStatus('وضعیت عوض شد ✓');
+            cacheBust = true; renderChannels(); cacheBust = false;
+            return;
+          }
+          if (act === 'del') {
+            if (!confirm('کانال و همهٔ رأی‌ها، کلیک‌ها و پاسخ‌هایش برای همیشه حذف می‌شوند. مطمئنی؟')) return;
+            btn.disabled = true;
+            await callAdmin('deleteChannel', { id }, false);
+            setStatus('کانال حذف شد ✓');
+            cacheBust = true; renderChannels(); cacheBust = false;
+            return;
+          }
+          if (act === 'hide' || act === 'show') {
+            btn.disabled = true;
+            await callAdmin('setNeedStatus', { id, status: act === 'hide' ? 'hidden' : 'open' }, false);
+            setStatus('وضعیت نیاز عوض شد ✓');
+            cacheBust = true; renderNeeds(); cacheBust = false;
+            return;
+          }
+          if (act === 'delNeed') {
+            if (!confirm('نیاز و همهٔ پاسخ‌ها و گزارش‌هایش برای همیشه حذف می‌شوند. مطمئنی؟')) return;
+            btn.disabled = true;
+            await callAdmin('deleteNeed', { id }, false);
+            setStatus('نیاز حذف شد ✓');
+            cacheBust = true; renderNeeds(); cacheBust = false;
+            return;
+          }
+        } catch (err) {
+          setStatus(err.message, true);
+          btn.disabled = false;
+        }
+      });
+
+      // تب‌ها
+      document.querySelectorAll('nav.tabs button').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('nav.tabs button').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+          tab = b.dataset.tab;
+          load();
+        });
+      });
+
+      async function load() {
+        try {
+          if (tab === 'dash') await renderDash();
+          else if (tab === 'channels') {
+            await renderChannels();
+            const { channels } = await callAdmin('listChannels');
+            channelsCache = channels;
+          } else if (tab === 'needs') await renderNeeds();
+        } catch (err) {
+          if (err.message !== 'رمز') setStatus('خطا: ' + err.message, true);
+        }
+      }
+
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        cacheBust = true; load(); cacheBust = false;
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        sessionStorage.removeItem(PWD_KEY);
+        location.reload();
+      });
+
+      // ورود
+      async function tryLogin(pwd) {
+        sessionStorage.setItem(PWD_KEY, pwd);
+        try {
+          await callAdmin('stats', {}, false);
+          document.getElementById('login').style.display = 'none';
+          document.getElementById('panel').style.display = '';
+          load();
+        } catch (err) {
+          sessionStorage.removeItem(PWD_KEY);
+          document.getElementById('loginErr').textContent = err.message === 'رمز' ? '' : err.message;
+          if (err.message === 'رمز') document.getElementById('loginErr').textContent = 'ورود ناموفق';
+        }
+      }
+      document.getElementById('loginBtn').addEventListener('click', () => {
+        const pwd = document.getElementById('pwd').value;
+        if (pwd) tryLogin(pwd);
+      });
+      document.getElementById('pwd').addEventListener('keydown', e => {
+        if (e.key === 'Enter') document.getElementById('loginBtn').click();
+      });
+
+      // اگر رمز در همین تب مانده، مستقیم برو پنل
+      if (sessionStorage.getItem(PWD_KEY)) tryLogin(sessionStorage.getItem(PWD_KEY));
+    })();
+  </script>
+</body>
+</html>
