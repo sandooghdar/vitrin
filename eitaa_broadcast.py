@@ -170,8 +170,8 @@ def main():
     # خواندن رأی‌های امروز
     try:
         votes = get_today_votes(today_str)
-    except Exception as e:
-        print(f"خطا در دریافت رأی‌ها از آریانت: {e}")
+    except Exception as exc:
+        print(f"خطا در دریافت رأی‌ها از آریانت: {exc}")
         return
 
     winner = None
@@ -182,16 +182,16 @@ def main():
         winner_id, votes_count = counts.most_common(1)[0]
         try:
             winner = get_channel(winner_id)
-        except Exception as e:
-            print(f"خطا در دریافت اطلاعات کانال برنده: {e}")
+        except Exception as exc:
+            print(f"خطا در دریافت اطلاعات کانال برنده: {exc}")
             return
     else:
         print("امروز رأیی ثبت نشده است؛ استفاده از کانال پیشتاز کل.")
         try:
             winner = get_top_channel_fallback()
             votes_count = winner.get("votes", 0) if winner else 0
-        except Exception as e:
-            print(f"خطا در دریافت کانال پیشتاز: {e}")
+        except Exception as exc:
+            print(f"خطا در دریافت کانال پیشتاز: {exc}")
             return
 
     if not winner:
@@ -203,23 +203,28 @@ def main():
     # ساخت کارت تصویری
     try:
         image_buf = build_winner_card(winner, votes_count)
-    except Exception as e:
-        print(f"خطا در ساخت تصویر: {e}")
+    except Exception as exc:
+        print(f"خطا در ساخت تصویر: {exc}")
         image_buf = None
 
     e = Eitaa(EITAA_TOKEN)
 
     # ارسال تصویر
+    # کتابخانهٔ ایتا برای send_file مسیر فایل می‌خواهد (نه BytesIO)،
+    # پس تصویر اول در فایل موقت ذخیره می‌شود.
     if image_buf is not None:
+        tmp_path = "winner_card.png"
         try:
+            with open(tmp_path, "wb") as f:
+                f.write(image_buf.getvalue())
             resp = e.send_file(
                 chat_id=EITAA_CHAT_ID,
-                file=image_buf,
+                file=tmp_path,
                 caption=f"🏆 برنده امروز ویترین: {winner.get('name')}"
             )
             print("پاسخ ارسال تصویر:", resp)
-        except Exception as e:
-            print(f"خطا در ارسال تصویر به ایتا: {e}")
+        except Exception as exc:
+            print(f"خطا در ارسال تصویر به ایتا: {exc}")
 
     # ارسال متن کامل
     cat_label = CATEGORIES.get(winner.get("category", "news"), {}).get("label", winner.get("category", ""))
@@ -240,8 +245,8 @@ def main():
             pin=False
         )
         print("پاسخ ارسال متن:", resp)
-    except Exception as e:
-        print(f"خطا در ارسال متن به ایتا: {e}")
+    except Exception as exc:
+        print(f"خطا در ارسال متن به ایتا: {exc}")
 
     print("اجرای ارسال روزانه پایان یافت.")
 
