@@ -120,6 +120,7 @@ button { font-family: inherit; cursor: pointer; }
   padding: 14px; box-shadow: var(--shadow-sm);
   display: flex; flex-direction: column; gap: 10px;
   min-height: 190px;
+  min-width: 0; /* آیتم گرید: نام بلند نباید کارت را از سلول بیرون بزند */
   transition: transform .15s, box-shadow .15s, opacity .2s;
 }
 .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
@@ -156,6 +157,9 @@ button { font-family: inherit; cursor: pointer; }
   color: var(--ok); flex-shrink: 0;
 }
 .vtick svg { width: 14px; height: 14px; }
+/* لنگر دور نام کانال باید بتواند جمع شود تا نام بلند با ... بریده شود
+   و کل کارت از سلول خود بیرون نزند (باگ لبهٔ چپ، ۲۷ آذر) */
+.card__name-row a { min-width: 0; overflow: hidden; }
 .card__name {
   font-size: 0.9375rem; font-weight: 700; margin: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

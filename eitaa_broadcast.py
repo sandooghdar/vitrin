@@ -7,8 +7,13 @@ from zoneinfo import ZoneInfo
 import requests
 import arabic_reshaper
 from bidi.algorithm import get_display
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, features
 from eitaa import Eitaa
+
+# اگر پیلو کتابخانهٔ Raqm دارد (وایل‌های رسمی پیلو دارند)، خودش اتصال حروف و
+# راست‌به‌چپ را انجام می‌دهد و نباید متن از قبل reshape/bidi شود؛ پردازش دوباره
+# متن را وارونه می‌کرد (باگ کارت برنده، ۲۷ آذر).
+HAS_RAQM = features.check("raqm")
 
 # ---------- تنظیمات ----------
 EITAA_TOKEN = os.environ.get("EITAA_TOKEN", "")
@@ -27,11 +32,31 @@ CATEGORIES = {
     "news": {"label": "خبری", "color": (107, 114, 128)},
 }
 
+WEB_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+}
+
+
+def fetch_avatar_image(url):
+    """دانلود لوگوی کانال برای چاپ روی کارت؛ در هر خطا None (حرف آواتار می‌ماند)"""
+    if not url:
+        return None
+    try:
+        res = requests.get(url, headers=WEB_HEADERS, timeout=(10, 30))
+        res.raise_for_status()
+        return Image.open(io.BytesIO(res.content)).convert("RGB")
+    except Exception as exc:
+        print(f"⚠ دانلود لوگوی کانال ناموفق بود: {exc}")
+        return None
+
 
 def fa(text: str) -> str:
-    """آماده‌سازی متن فارسی برای چاپ روی تصویر (اتصال حروف و راست‌به‌چپ)"""
+    """آماده‌سازی متن فارسی برای چاپ روی تصویر.
+    با Raqm متن خام داده می‌شود (خودش شکل می‌دهد)؛ بدون Raqm پردازش دستی."""
     if not text:
         return ""
+    if HAS_RAQM:
+        return str(text)
     return get_display(arabic_reshaper.reshape(str(text)))
 
 
@@ -117,11 +142,17 @@ def build_winner_card(channel: dict, votes_count: int) -> io.BytesIO:
     header_text = fa("برنده امروز ویترین")
     draw.text((W - 80, 68), header_text, font=font_title, fill=(255, 255, 255), anchor="ra")
 
-    # آواتار کانال
+    # آواتار کانال: لوگوی واقعی اگر باشد، وگرنه حرف آواتار
     ax, ay, asize = W - 230, 190, 140
-    draw.rounded_rectangle((ax, ay, ax + asize, ay + asize), radius=24, fill=cat["color"])
-    char = channel.get("avatar_char") or channel.get("name", "ک")[:1]
-    draw.text((ax + asize // 2, ay + asize // 2), fa(char), font=font_avatar, fill=(255, 255, 255), anchor="mm")
+    avatar_img = fetch_avatar_image(channel.get("avatar_url"))
+    if avatar_img is not None:
+        mask = Image.new("L", (asize, asize), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, asize, asize), radius=24, fill=255)
+        img.paste(avatar_img.resize((asize, asize)), (ax, ay), mask)
+    else:
+        draw.rounded_rectangle((ax, ay, ax + asize, ay + asize), radius=24, fill=cat["color"])
+        char = channel.get("avatar_char") or channel.get("name", "ک")[:1]
+        draw.text((ax + asize // 2, ay + asize // 2), fa(char), font=font_avatar, fill=(255, 255, 255), anchor="mm")
 
     # نام کانال
     name_text = fa(channel.get("name", ""))
