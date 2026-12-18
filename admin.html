@@ -222,7 +222,7 @@
         const [channels, votesTotal, clicksTotal, needs, todayVotes, recentVotes, recentClicks] =
           await Promise.all([
             rest('channels?select=id,name,category,status,member_count,votes,created_at&order=id.asc'),
-            restCount('votes', 'select=*'),
+            restCount('votes', 'select=channel_id,date,created_at'),
             restCount('clicks', 'select=*'),
             rest('needs?select=id,title,category,status,created_at&order=created_at.desc'),
             rest('votes?select=channel_id&date=eq.' + today),

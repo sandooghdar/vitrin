@@ -1,6 +1,17 @@
 (function () {
   const cfg = window.APP_CONFIG;
-  const LS = { cache: 'wv_cache_v2', userId: 'wv_uid' };
+  const LS = { cache: 'wv_cache_v2', userId: 'wv_uid', myVotes: 'wv_my_votes' };
+
+  // رأی‌های خودِ این مرورگر: از جدول votes فقط channel_id/date می‌آید
+  // (ستون user_id در دیتابیس از anon گرفته شده)، پس رأی‌های خودمان را
+  // محلی نگه می‌داریم. این فقط پیش‌چک رابط کاربری است؛ سقف واقعی ۳ رأی
+  // در خود دیتابیس (تابع cast_vote) اعمال می‌شود.
+  function loadMyVotes() {
+    try { return JSON.parse(localStorage.getItem(LS.myVotes) || '[]'); } catch { return []; }
+  }
+  function saveMyVotes(list) {
+    try { localStorage.setItem(LS.myVotes, JSON.stringify(list)); } catch {}
+  }
 
   function getUserId() {
     let id = localStorage.getItem(LS.userId);
@@ -94,7 +105,9 @@
         // کانال‌های نمونهٔ اولیه حذف شده‌اند؛ دیگر به‌صورت خودکار Seed نمی‌شود
         const channels = (await api('channels?select=*&order=votes.desc')) || [];
 
-        const votes = (await api('votes?select=*')) || [];
+        // رأی‌ها: فقط ستون‌های بی‌خطر (channel_id, date)؛ ستون user_id
+        // در دیتابیس از anon گرفته شده و به مرورگر هیچ‌کس نمی‌آید.
+        const votes = (await api('votes?select=channel_id,date')) || [];
 
         // شمارش کلیک‌ها: اول تابع تجمیعی SQL (فقط نتیجهٔ گروه‌بندی‌شده؛
         // بدون دانلود ردیف‌ها و شناسهٔ بازدیدکننده‌ها). اگر تابع هنوز
@@ -117,20 +130,9 @@
         }
         this.computeScores(channels);
 
-        // خودترازی شمارندهٔ رأی: اگر channels.votes با تعداد ردیف‌های votes
-        // فرق داشت (ردّ باگ‌های قبلی)، یک بار با تابع sync_vote_counts اصلاح می‌شود
-        const voteRowCounts = {};
-        for (const v of votes) voteRowCounts[v.channel_id] = (voteRowCounts[v.channel_id] || 0) + 1;
-        if (channels.some(c => Number(c.votes || 0) !== (voteRowCounts[c.id] || 0))) {
-          try {
-            const fixed = await api('rpc/sync_vote_counts');
-            for (const row of (Array.isArray(fixed) ? fixed : [])) {
-              const c = channels.find(x => Number(x.id) === Number(row.channel_id));
-              if (c) c.votes = Number(row.votes) || 0;
-            }
-            this.computeScores(channels);
-          } catch (e) { console.warn('sync_vote_counts در دسترس نیست:', e); }
-        }
+        // توجه: شمارندهٔ channels.votes از این پس فقط در تابع اتمیک
+        // cast_vote (دیتابیس) زیاد می‌شود و خودترازی فرانت حذف شد؛
+        // sync_vote_counts دیگر از anon قابل اجرا نیست (فقط مدیریتی).
 
         this.data = { channels, votes, clicks, clickStats };
         this.online = true;
@@ -175,17 +177,14 @@
 
     hasVotedToday(channelId) {
       const d = todayKey();
-      return this.data.votes.some(
-        v =>
-          String(v.user_id) === this.userId &&
-          String(v.channel_id) === String(channelId) &&
-          v.date === d
+      return loadMyVotes().some(
+        v => String(v.channel_id) === String(channelId) && v.date === d
       );
     },
 
     usedVotesToday() {
       const d = todayKey();
-      return this.data.votes.filter(v => String(v.user_id) === this.userId && v.date === d).length;
+      return loadMyVotes().filter(v => v.date === d).length;
     },
 
     remainingVotes() {
@@ -205,9 +204,10 @@
         created_at: new Date().toISOString(),
       };
 
-      // مسیر امن: تابع اتمیک cast_vote (سقف روزانه در خود دیتابیس + افزایش
-      // شمارنده در همان تراکنش). خطای ۴۰۴ یعنی تابع هنوز ساخته نشده و
-      // به مسیر قدیمی می‌افتیم.
+      // تنها مسیر ثبت رأی: تابع اتمیک cast_vote در دیتابیس (سقف روزانه +
+      // قفل تراکنشی + افزایش شمارنده در همان تراکنش). مسیر قدیمی
+      // (INSERT + PATCH مرورگری) حذف شده است: اگر RPC در دسترس نباشد،
+      // رأی ثبت نمی‌شود و خطا می‌دهد.
       try {
         const res = await api(
           `rpc/cast_vote?p_channel_id=${encodeURIComponent(channelId)}&p_visitor=${encodeURIComponent(this.userId)}`
@@ -217,48 +217,20 @@
           : Number(res);
         this.data.votes.push(voteRow);
         if (ch) ch.votes = Number.isFinite(newCount) ? newCount : (ch.votes || 0) + 1;
+        const mine = loadMyVotes();
+        mine.push({ channel_id: Number(channelId), date: todayKey() });
+        saveMyVotes(mine);
         saveCache(this.data);
         return { ok: true };
       } catch (e) {
         const msg = String((e && e.message) || e);
         if (msg.includes('vtr_daily_limit')) return { ok: false, reason: 'no-votes' };
         if (msg.includes('vtr_already')) return { ok: false, reason: 'already' };
-        if (!/404|PGRST202/i.test(msg)) {
-          // تابع هست ولی خطای دیگری داد؛ رأی ثبت نشده است
-          console.warn('cast_vote خطا داد:', msg);
-          return { ok: false, reason: 'error' };
-        }
-        console.warn('cast_vote در دسترس نیست؛ مسیر قدیمی:', msg);
+        // تابع هست ولی خطای دیگری داد، یا تابع هنوز ساخته نشده است؛
+        // در هر دو حالت رأی ثبت نمی‌شود (امنیت بر سازگاری مقدم است)
+        console.warn('cast_vote خطا داد:', msg);
+        return { ok: false, reason: 'error' };
       }
-
-      // مسیر قدیمی (فقط تا وقتی sql/security_hardening.sql اجرا نشده)
-      const nextVotes = (ch?.votes || 0) + 1;
-
-      try {
-        await api('votes', {
-          method: 'POST',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({
-            channel_id: Number(channelId),
-            user_id: this.userId,
-            date: todayKey(),
-          }),
-        });
-
-        await api(`channels?id=eq.${encodeURIComponent(channelId)}`, {
-          method: 'PATCH',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({ votes: nextVotes }),
-        });
-      } catch (e) {
-        console.warn('ثبت آنلاین رأی ناموفق بود؛ ذخیره محلی:', e);
-      }
-
-      this.data.votes.push(voteRow);
-      if (ch) ch.votes = nextVotes;
-
-      saveCache(this.data);
-      return { ok: true };
     },
 
     // کد یکبارمصرف تأیید مالکیت: کانال‌دار آن را در کانال خود پست می‌کند
