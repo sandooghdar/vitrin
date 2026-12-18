@@ -120,10 +120,22 @@
     <button id="logoutBtn" style="width:100%;margin-top:16px">خروج (پاک کردن رمز از این مرورگر)</button>
   </div>
 
+  <script src="config.js"></script>
   <script>
     (function () {
       'use strict';
-      const CFG = window.APP_CONFIG;
+      // fallback امن: حتی اگر config.js دیر لود شد یا نسخهٔ کش‌شدهٔ قدیمی آمد، پنل کار می‌کند
+      const CFG = window.APP_CONFIG || {};
+      const ADMIN_URL = CFG.ADMIN_FUNCTION_URL ||
+        'https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/functions/v1/admin';
+      const ANON = CFG.ANON_KEY || '';
+      const CATS = CFG.CATEGORIES || {
+        shopping: { label: 'فروشگاهی', color: '#F97316' },
+        service: { label: 'خدمات', color: '#3B82F6' },
+        education: { label: 'آموزشی', color: '#10B981' },
+        entertainment: { label: 'سرگرمی', color: '#8B5CF6' },
+        news: { label: 'خبری', color: '#6B7280' },
+      };
       const PWD_KEY = 'vtr_admin_pwd';
       const CACHE_PREFIX = 'vtr_admin_cache_';
       const CACHE_TTL = 60000; // ۶۰ ثانیه
@@ -137,8 +149,8 @@
         return fa(d.toLocaleDateString('fa-IR', { month: 'numeric', day: 'numeric' })) + ' ' +
                fa(d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }));
       };
-      const catLabel = c => (CFG.CATEGORIES[c] || { label: c }).label;
-      const catColor = c => (CFG.CATEGORIES[c] || { color: '#6B7280' }).color;
+      const catLabel = c => (CATS[c] || { label: c }).label;
+      const catColor = c => (CATS[c] || { color: "#6B7280" }).color;
       const statusFa = { pending: 'در انتظار', verified: 'تأییدشده', reported: 'گزارش‌شده', open: 'باز', hidden: 'پنهان' };
 
       let tab = 'dash';
@@ -157,11 +169,11 @@
           } catch (_) { /* کش در دسترس نیست؛ مستقیم برو */ }
         }
         const pwd = sessionStorage.getItem(PWD_KEY);
-        const res = await fetch(CFG.ADMIN_FUNCTION_URL, {
+        const res = await fetch(ADMIN_URL, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + CFG.ANON_KEY, // برای رد شدن از verify_jwt
+            'Authorization': 'Bearer ' + ANON, // برای رد شدن از verify_jwt
             'X-Admin-Password': pwd,
           },
           body: JSON.stringify({ action, ...params }),
@@ -268,7 +280,7 @@
           <label>نام</label><input name="name" value="${esc(c.name)}">
           <label>توضیح</label><textarea name="description" rows="3">${esc(c.description || '')}</textarea>
           <label>دسته</label><select name="category">
-            ${Object.entries(CFG.CATEGORIES).map(([k, v]) =>
+            ${Object.entries(CATS).map(([k, v]) =>
               `<option value="${k}" ${c.category === k ? 'selected' : ''}>${v.label}</option>`).join('')}
           </select>
           <label>لینک ایتا</label><input name="link" value="${esc(c.link || '')}" dir="ltr">
