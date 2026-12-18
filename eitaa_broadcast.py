@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 import arabic_reshaper
+import jdatetime
 from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFont, features
 from eitaa import Eitaa
@@ -14,6 +15,15 @@ from eitaa import Eitaa
 # راست‌به‌چپ را انجام می‌دهد و نباید متن از قبل reshape/bidi شود؛ پردازش دوباره
 # متن را وارونه می‌کرد (باگ کارت برنده، ۲۷ آذر).
 HAS_RAQM = features.check("raqm")
+
+JALALI_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+                 "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
+FA_DIGITS_MAP = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def fa_num(value):
+    """تبدیل ارقام لاتین به فارسی — همهٔ اعداد کارت باید فارسی باشند"""
+    return str(value).translate(FA_DIGITS_MAP)
 
 # ---------- تنظیمات ----------
 EITAA_TOKEN = os.environ.get("EITAA_TOKEN", "")
@@ -109,7 +119,7 @@ def wrap_text(draw, text, font, max_width):
     return lines[:3]  # حداکثر سه خط
 
 
-def build_winner_card(channel: dict, votes_count: int) -> io.BytesIO:
+def build_winner_card(channel: dict, votes_count: int, date_label: str = "") -> io.BytesIO:
     """ساخت تصویر کارت برنده روز با ابعاد ۱۲۰۰ در ۶۷۵"""
     W, H = 1200, 675
     cat = CATEGORIES.get(channel.get("category", "news"), CATEGORIES["news"])
@@ -138,9 +148,13 @@ def build_winner_card(channel: dict, votes_count: int) -> io.BytesIO:
     draw.rounded_rectangle((40, 40, W - 40, 130), radius=32, fill=cat["color"])
     draw.rectangle((40, 100, W - 40, 130), fill=cat["color"])
 
-    # عنوان بالا
-    header_text = fa("برنده امروز ویترین")
-    draw.text((W - 80, 68), header_text, font=font_title, fill=(255, 255, 255), anchor="ra")
+    # عنوان بالا: وسط نوار رنگی، نه چسبیده به لبهٔ آن
+    header_text = fa("برنده امروز ویترینم")
+    draw.text((W - 80, 85), header_text, font=font_title, fill=(255, 255, 255), anchor="rm")
+
+    # تاریخ روز برنده شدن در سمت چپ نوار، با ارقام فارسی (مثلاً ۲۶ آذر ۱۴۰۵)
+    if date_label:
+        draw.text((80, 85), fa(date_label), font=font_cat, fill=(255, 255, 255), anchor="lm")
 
     # آواتار کانال: لوگوی واقعی اگر باشد، وگرنه حرف آواتار
     ax, ay, asize = W - 230, 190, 140
@@ -162,8 +176,8 @@ def build_winner_card(channel: dict, votes_count: int) -> io.BytesIO:
     cat_label = fa(cat["label"])
     draw.text((W - 260, 280), cat_label, font=font_cat, fill=cat["color"], anchor="ra")
 
-    # تعداد رأی امروز
-    votes_text = fa(f"امروز: {votes_count} رأی")
+    # تعداد رأی امروز (ارقام فارسی)
+    votes_text = fa(f"امروز: {fa_num(votes_count)} رأی")
     draw.text((80, 210), votes_text, font=font_cat, fill=(75, 85, 99), anchor="la")
 
     # توضیح کانال
@@ -180,7 +194,7 @@ def build_winner_card(channel: dict, votes_count: int) -> io.BytesIO:
     # لینک و نام برنامک
     link = channel.get("link", "")
     draw.text((W - 80, H - 105), fa(link), font=font_footer, fill=cat["color"], anchor="ra")
-    draw.text((80, H - 105), fa("ساخته‌شده با ویترین"), font=font_footer, fill=(107, 114, 128), anchor="la")
+    draw.text((80, H - 105), fa("ساخته‌شده با ویترینم"), font=font_footer, fill=(107, 114, 128), anchor="la")
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -197,6 +211,11 @@ def main():
     now_tehran = datetime.now(tehran)
     today_str = now_tehran.date().isoformat()
     print(f"تاریخ امروز به وقت تهران: {today_str}")
+
+    # تاریخ امروز به شمسی با ارقام فارسی (مثلاً ۲۶ آذر ۱۴۰۵) برای چاپ روی کارت
+    j_today = jdatetime.date.fromgregorian(date=now_tehran.date())
+    date_label = f"{fa_num(j_today.day)} {JALALI_MONTHS[j_today.month - 1]} {fa_num(j_today.year)}"
+    print(f"تاریخ شمسی روی کارت: {date_label}")
 
     # خواندن رأی‌های امروز
     try:
@@ -233,7 +252,7 @@ def main():
 
     # ساخت کارت تصویری
     try:
-        image_buf = build_winner_card(winner, votes_count)
+        image_buf = build_winner_card(winner, votes_count, date_label)
     except Exception as exc:
         print(f"خطا در ساخت تصویر: {exc}")
         image_buf = None
@@ -251,7 +270,7 @@ def main():
             resp = e.send_file(
                 chat_id=EITAA_CHAT_ID,
                 file=tmp_path,
-                caption=f"🏆 برنده امروز ویترین: {winner.get('name')}"
+                caption=f"🏆 برنده امروز ویترینم: {winner.get('name')}"
             )
             print("پاسخ ارسال تصویر:", resp)
         except Exception as exc:
@@ -260,12 +279,12 @@ def main():
     # ارسال متن کامل
     cat_label = CATEGORIES.get(winner.get("category", "news"), {}).get("label", winner.get("category", ""))
     text_message = (
-        "🏆 برنده امروز ویترین 🏆\n\n"
+        "🏆 برنده امروز ویترینم 🏆\n\n"
         f"📌 کانال: {winner.get('name')}\n"
         f"📂 دسته: {cat_label}\n"
         f"📝 توضیح: {winner.get('description', '')}\n"
         f"🔗 لینک: {winner.get('link', '')}\n"
-        f"❤️ رأی امروز: {votes_count}\n\n"
+        f"❤️ رأی امروز: {fa_num(votes_count)}\n\n"
         "از همهٔ کسانی که امروز رأی دادند سپاسگزاریم!"
     )
 

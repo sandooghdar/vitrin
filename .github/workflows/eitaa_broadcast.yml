@@ -20,7 +20,7 @@ jobs:
 
       - name: نصب کتابخانه‌ها
         run: |
-          pip install eitaa requests pillow arabic-reshaper python-bidi
+          pip install eitaa requests pillow arabic-reshaper python-bidi jdatetime
 
       - name: دانلود فونت فارسی وزیرمتن
         run: |
