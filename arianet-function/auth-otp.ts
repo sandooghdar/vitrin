@@ -4,11 +4,13 @@
 //
 // ── راهنمای استقرار در پنل آریانت ──
 // ۱) اجرای sql/user_auth.sql در SQL Editor (جدول‌ها و RLS).
-// ۲) Secretها (بخش Functions → Secrets) — دو توکن ایتایار جدا هستند:
-//      EITAA_APP_TOKEN   ← توکن «برنامک» ایتایار → فقط اعتبارسنجی initData (ورود خودکار در برنامک)
-//      EITAA_PANEL_TOKEN ← توکن تب «API» ایتایار → ارسال کد ورود و کد اتصال در ایتا
-//      SMS_TOKEN         ← توکن API پیامک آریانت با sms:messages:write (fallback)
-//      SMS_TEMPLATE      ← نام قالب پیامک (پیش‌فرض: vitrin)
+// ۲) Secretها (بخش Functions → Secrets):
+//      EITAA_APP_TOKEN ← توکن «برنامه» (برنامک) ایتایار → اعتبارسنجی initData
+//                        + ارسال پیام به کاربر (مسیر app؛ توکن بات آن‌جا کار نمی‌کند)
+//      SMS_TOKEN       ← توکن API پیامک آریانت با sms:messages:write (fallback)
+//      SMS_TEMPLATE    ← نام قالب پیامک (پیش‌فرض: vitrin)
+//      (EITAA_PANEL_TOKEN دیگر توسط این تابع خوانده نمی‌شود؛ توکن بات فقط
+//       برای ارسال به کانال/گروه است که اسکریپت پخش روزانه انجام می‌دهد)
 //      REST_BASE_URL   ← از قبل برای eitaa-pulse ساخته شده:
 //        https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1
 //      OTP_PEPPER      ← اختیاری؛ رشتهٔ تصادفی برای هش قوی‌تر کدها
@@ -162,21 +164,26 @@ async function sendSms(phone: string, code: string, idempotencyKey: string): Pro
   }
 }
 
-// ── ارسال کد در ایتا (رایگان): ایتایار، پیام برنامه به کاربر ──
-// فقط به کاربری می‌رسد که یک‌بار «شروع» برنامه را زده و اتصالش ثبت شده باشد.
-// دو سکرت جدا (درس ۱۹ آذر):
-//   • EITAA_APP_TOKEN   = توکن «برنامک» ایتایار → فقط اعتبارسنجی initData (ورود خودکار)
-//   • EITAA_PANEL_TOKEN = توکن تب «API» ایتایار → ارسال پیام
-// نکتهٔ API ایتایار: توکن در «مسیر URL» می‌آید (‎/api/{token}/sendMessage‎،
-// همان شکلی که کتابخانهٔ eitaa در اسکریپت پخش روزانه استفاده می‌کند)؛
-// توکن در بدنه یا کلمه‌ای غیر از توکن در مسیر → خطای «token invalid».
+// ── ارسال کد در ایتا: پیام «برنامه» به کاربر از طریق ایتایار ──
+// مستند رسمی (developer.eitaa.com → «ارسال پیام به کاربر از طریق برنامه»):
+//   POST https://eitaayar.ir/api/app/sendMessage
+//   بدنه: { token: توکن برنامه، chat_id: آیدی عددی ایتای کاربر، text }
+//   موفقیت: {"ok":true,"result":"success"}
+// سه درس آزمون‌شدهٔ ۱۹ آذر (هر سه خطا واقعاً دیده شد):
+//   • توکن بات (تب API) در این مسیر → «token invalid»؛ توکن برنامه اجباری است.
+//   • توکن برنامه ولی بدون اجازهٔ کاربر → 403 «not allow write access»؛
+//     اجازه با «شروع» برنامه یا تیک «به برنامه اجازه داده شود تا برای من
+//     پیام ارسال کند» در چت «برنامه‌من» داده می‌شود.
+//   • مسیر باتی ‎/api/{token}/sendMessage‎ (که پخش روزانه کانال با آن کار می‌کند)
+//     برای پیام خصوصی به کاربر → «chat not found»؛ مال کانال/گروه است نه DM.
+//   • هر پیام یک عدد از اعتبار روزانهٔ ارسال برنامه کم می‌کند (مستند رسمی).
 async function sendEitaa(chatId: string, text: string): Promise<void> {
-  const PANEL_TOKEN = (Deno.env.get("EITAA_PANEL_TOKEN") || "").trim();
-  if (!PANEL_TOKEN) throw new Error("EITAA_PANEL_TOKEN تنظیم نشده است (توکن تب API ایتایار)");
-  const res = await fetch(`https://eitaayar.ir/api/${encodeURIComponent(PANEL_TOKEN)}/sendMessage`, {
+  const APP_TOKEN = (Deno.env.get("EITAA_APP_TOKEN") || "").trim();
+  if (!APP_TOKEN) throw new Error("EITAA_APP_TOKEN تنظیم نشده است (توکن برنامک ایتایار)");
+  const res = await fetch("https://eitaayar.ir/api/app/sendMessage", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text }),
+    body: JSON.stringify({ token: APP_TOKEN, chat_id: chatId, text }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok !== true) {
