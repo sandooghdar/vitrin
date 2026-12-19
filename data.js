@@ -175,10 +175,12 @@
       }
     },
 
-    hasVotedToday(channelId) {
-      const d = todayKey();
+    // هر کانال فقط یک رأی از هر بازدیدکننده در کل زمان (نه هر روز)؛
+    // رأی‌های خودِ این مرورگر در localStorage نگه داشته می‌شوند و
+    // منبع نهایی همان چک vtr_already در دیتابیس است.
+    hasVoted(channelId) {
       return loadMyVotes().some(
-        v => String(v.channel_id) === String(channelId) && v.date === d
+        v => String(v.channel_id) === String(channelId)
       );
     },
 
@@ -193,7 +195,7 @@
 
     async castVote(channelId) {
       await this.load();
-      if (this.hasVotedToday(channelId)) return { ok: false, reason: 'already' };
+      if (this.hasVoted(channelId)) return { ok: false, reason: 'already' };
       if (this.remainingVotes() <= 0) return { ok: false, reason: 'no-votes' };
 
       const ch = this.data.channels.find(c => String(c.id) === String(channelId));
@@ -234,9 +236,10 @@
         if (msg.includes('vtr_daily_limit')) return { ok: false, reason: 'no-votes' };
         if (msg.includes('vtr_already')) return { ok: false, reason: 'already' };
         // تابع هست ولی خطای دیگری داد، یا تابع هنوز ساخته نشده است؛
-        // در هر دو حالت رأی ثبت نمی‌شود (امنیت بر سازگاری مقدم است)
+        // در هر دو حالت رأی ثبت نمی‌شود (امنیت بر سازگاری مقدم است).
+        // msg کوتاه برای نمایش در توست، تا بدون کنسول هم قابل تشخیص باشد
         console.warn('cast_vote خطا داد:', msg);
-        return { ok: false, reason: 'error' };
+        return { ok: false, reason: 'error', msg: msg.slice(0, 80) };
       }
     },
 

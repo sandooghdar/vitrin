@@ -132,7 +132,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
-  <script src="data.js"></script>
+  <script src="data.js?v=2"></script>
   <script>
     const FA = '۰۱۲۳۴۵۶۷۸۹';
     const toFa = n => String(n).replace(/\d/g, d => FA[d]);
@@ -260,7 +260,7 @@
               <div class="stat stat--wide"><b>${faDate(ch.created_at)}</b><span>عضویت در ویترین</span></div>
             </div>
             <div class="passport__actions">
-              <button type="button" class="btn-vote ${Store.hasVotedToday(ch.id) ? 'voted' : ''}" id="voteBtn" title="رأی به این کانال">
+              <button type="button" class="btn-vote ${Store.hasVoted(ch.id) ? 'voted' : ''}" id="voteBtn" title="رأی به این کانال">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                 <span id="voteCount">${toFa(ch.votes || 0)}</span>
               </button>
