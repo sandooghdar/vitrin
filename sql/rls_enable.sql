@@ -94,7 +94,10 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_today date;
+  -- نکتهٔ مهم (۱۹ آذر): ستون date جدول votes در دیتابیس واقعی آریانت از نوع
+  -- text است؛ مقایسهٔ آن با مقدار date خطای «operator does not exist:
+  -- text = date» می‌دهد (42883). پس v_today هم text است و مقایسه متنی.
+  v_today text;
   v_used int;
   v_new_votes int;
   v_channel bigint;
@@ -110,7 +113,7 @@ begin
   -- قفل تراکنشی: رأی‌های هم‌زمانِ یک بازدیدکننده سری می‌شوند
   perform pg_advisory_xact_lock(hashtext('vtr:' || p_visitor));
 
-  v_today := (now() at time zone 'Asia/Tehran')::date;
+  v_today := to_char((now() at time zone 'Asia/Tehran'), 'YYYY-MM-DD');
 
   -- هر کانال فقط یک رأی از هر بازدیدکننده در کل زمان.
   -- این چک قبل از چک سقف روزانه است تا پیام درست برسد.
