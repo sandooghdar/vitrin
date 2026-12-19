@@ -24,8 +24,9 @@
 // (API ایتا به شماره تلفن پیام خصوصی نمی‌دهد؛ اتصال یک‌بار لازم است.)
 //
 // ── اکشن‌ها (همه POST) ──
-//   request  {phone}                    → کد ورود: اول ایتا، بعد پیامک (سقف: ۱ در دقیقه، ۵ در شبانه‌روز)
-//   verify   {phone, code}              → ساخت نشست؛ برگشت {token, user}
+//   request  {phone} | {chat_id}        → کد ورود: اول ایتا، بعد پیامک (سقف: ۱ در دقیقه، ۵ در شبانه‌روز)؛
+//                                         با chat_id ورود بدون شماره (شماره از eitaa_links پیدا می‌شود)
+//   verify   {phone, code} | {chat_id, code} → ساخت نشست؛ برگشت {token, user}
 //   me       {token}                    → کاربر + کانال‌های او با کد مالکیت
 //   claim    {token, channel_id, verify_code} → ادعای مالکیت کانال قدیمی
 //   eitaa_bind_request {token, chat_id} → ارسال کد اتصال در ایتا
@@ -221,9 +222,22 @@ Deno.serve(async (req) => {
 
   try {
     // ─────────────── request: ارسال کد ───────────────
+    // دو حالت: {phone} ورود عادی، یا {chat_id} ورود فقط با شناسهٔ ایتا (بدون شماره) —
+    // در حالت دوم شماره از eitaa_links پیدا می‌شود و کد فقط در ایتا می‌رود.
     if (action === "request") {
-      const phone = normalizePhone(body.phone);
-      if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست (الگو: 09xxxxxxxxx)");
+      let phone: string | null = null;
+      const chatIdRaw = typeof body.chat_id === "string" ? body.chat_id.trim() : "";
+      if (chatIdRaw) {
+        if (!/^\d{4,20}$/.test(chatIdRaw)) return fail("bad_chat_id", "آیدی عددی ایتا معتبر نیست");
+        const links = await restSelect(REST, KEY, "eitaa_links", `select=phone&chat_id=eq.${chatIdRaw}&limit=1`);
+        if (!links.length) {
+          return fail("not_linked", "این شناسه به حسابی وصل نیست؛ یک‌بار با شمارهٔ موبایل وارد شو و اتصال ایتا را بساز");
+        }
+        phone = String((links[0] as Record<string, unknown>).phone);
+      } else {
+        phone = normalizePhone(body.phone);
+        if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست (الگو: 09xxxxxxxxx)");
+      }
 
       // پاک‌سازی کدها و نشست‌های منقضی (کم‌هزینه و هر بار)
       const now = new Date().toISOString();
@@ -257,10 +271,20 @@ Deno.serve(async (req) => {
     }
 
     // ─────────────── verify: ساخت نشست ───────────────
+    // {phone, code} یا {chat_id, code} (ورود با شناسهٔ ایتا)
     if (action === "verify") {
-      const phone = normalizePhone(body.phone);
+      let phone: string | null = null;
+      const chatIdRaw = typeof body.chat_id === "string" ? body.chat_id.trim() : "";
+      if (chatIdRaw) {
+        if (!/^\d{4,20}$/.test(chatIdRaw)) return fail("bad_chat_id", "آیدی عددی ایتا معتبر نیست");
+        const links = await restSelect(REST, KEY, "eitaa_links", `select=phone&chat_id=eq.${chatIdRaw}&limit=1`);
+        if (!links.length) return fail("not_linked", "این شناسه به حسابی وصل نیست");
+        phone = String((links[0] as Record<string, unknown>).phone);
+      } else {
+        phone = normalizePhone(body.phone);
+        if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست");
+      }
       const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
-      if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست");
       if (code.length !== 5) return fail("bad_code", "کد ۵ رقمی را کامل وارد کن");
 
       const now = new Date().toISOString();

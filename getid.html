@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>شناسهٔ من — ویترین</title>
+  <!-- کیت توسعهٔ ایتا: فقط از آدرس رسمی بارگذاری می‌شود (طبق مستندات) -->
+  <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { padding-bottom: 24px; }
+    .wrap { padding-block: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow-sm);
+      padding: 16px; margin-bottom: 12px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 800; }
+    .card p.hint { margin: 0 0 12px; font-size: 0.8125rem; color: var(--muted); }
+
+    .id-box {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface-2); border: 1px dashed var(--border);
+      border-radius: var(--radius); padding: 14px;
+    }
+    .id-box code {
+      flex: 1; font-size: 1.5rem; font-weight: 800;
+      direction: ltr; text-align: center; letter-spacing: 0.05em;
+    }
+    .id-box .copy {
+      height: 40px; padding: 0 14px; border: 1px solid var(--border);
+      border-radius: var(--radius); background: var(--surface);
+      font: inherit; font-size: 0.8125rem; font-weight: 700; color: var(--text); cursor: pointer;
+    }
+    .warn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; font-size: 0.875rem; color: var(--muted);
+    }
+    .ok-line { color: var(--ok); font-weight: 700; font-size: 0.875rem; }
+
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .field input {
+      width: 100%; height: 46px; padding: 0 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text);
+      font: inherit; font-size: 1rem; direction: ltr; text-align: left;
+    }
+    .field input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
+    .field input.code { letter-spacing: 0.4em; text-align: center; font-size: 1.25rem; font-weight: 800; }
+
+    .btn {
+      width: 100%; height: 46px; border: none; border-radius: var(--radius);
+      background: var(--text); color: var(--bg, #fff);
+      font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn--ghost { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">ویترین <small>شناسهٔ من</small></h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="container wrap">
+    <!-- شناسهٔ عددی ایتا -->
+    <section class="card">
+      <h2>شناسهٔ عددی ایتای تو</h2>
+      <div id="idBox" class="id-box" style="display:none;">
+        <code id="eitaaId">—</code>
+        <button class="copy" id="copyIdBtn">کپی</button>
+      </div>
+      <div id="noEitaa" class="warn" style="display:none;">
+        این صفحه باید داخل اپ ایتا باز شود تا شناسه‌ات را نشان دهد. اگر داخل ایتا هستی، برنامک را ببند و دوباره باز کن.
+      </div>
+      <p class="hint" style="margin-top:12px;">این عدد آدرس ایتای توست؛ ویترینم کد ورود را به همین شناسه در ایتا می‌فرستد (رایگان، بدون پیامک).</p>
+    </section>
+
+    <!-- ورود (اگر نشست نیست) -->
+    <section class="card" id="loginCard" style="display:none;">
+      <h2>ورود به ویترینم</h2>
+      <div id="loginStepPhone">
+        <p class="hint">با شمارهٔ موبایل وارد شو؛ کد ۵ رقمی همین‌جا در ایتا برایت می‌آید.</p>
+        <div class="field">
+          <label for="phoneInput">شمارهٔ موبایل</label>
+          <input id="phoneInput" type="tel" inputmode="tel" placeholder="09xxxxxxxxx">
+        </div>
+        <button class="btn" id="sendCodeBtn">دریافت کد ورود</button>
+      </div>
+      <div id="loginStepCode" style="display:none;">
+        <p class="hint">کد ۵ رقمی در ایتا برایت فرستاده شد.</p>
+        <div class="field">
+          <label for="codeInput">کد ورود</label>
+          <input id="codeInput" class="code" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
+        </div>
+        <button class="btn" id="verifyBtn">ورود</button>
+      </div>
+    </section>
+
+    <!-- اتصال ایتا -->
+    <section class="card" id="bindCard" style="display:none;">
+      <h2>اتصال ایتا به حسابم</h2>
+      <div id="bindDone" style="display:none;">
+        <p class="ok-line">✓ ایتای تو به حساب ویترینمت وصل است. از این به بعد کد ورود اول در ایتا می‌آید.</p>
+      </div>
+      <div id="bindFlow">
+        <p class="hint">با یک کلیک، شناسهٔ بالا را به حساب ویترینمت وصل می‌کنیم؛ کد تأیید همین‌جا در ایتا می‌آید.</p>
+        <button class="btn" id="bindBtn">اتصال شناسهٔ <span id="bindIdEcho">—</span> به حسابم</button>
+        <div id="bindCodeWrap" style="display:none; margin-top:10px;">
+          <div class="field">
+            <label for="bindCodeInput">کد اتصال رسیده در ایتا</label>
+            <input id="bindCodeInput" class="code" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
+          </div>
+          <button class="btn" id="bindVerifyBtn">تأیید اتصال</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+    }
+    function faDigits(s) { return String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]); }
+
+    // ── شناسهٔ عددی از محیط ایتا ──
+    let myChatId = null;
+    try {
+      const wa = window.Eitaa && window.Eitaa.WebApp;
+      const u = wa && wa.initDataUnsafe && wa.initDataUnsafe.user;
+      if (u && u.id) {
+        myChatId = String(u.id);
+        $('eitaaId').textContent = myChatId;
+        $('idBox').style.display = '';
+        if (u.first_name) showToast('سلام ' + u.first_name + '!');
+        if (wa.expand) wa.expand();
+        if (wa.ready) wa.ready();
+      } else {
+        $('noEitaa').style.display = '';
+      }
+    } catch { $('noEitaa').style.display = ''; }
+
+    $('copyIdBtn').addEventListener('click', () => {
+      if (!myChatId) return;
+      const done = () => { $('copyIdBtn').textContent = 'کپی شد ✓'; setTimeout(() => { $('copyIdBtn').textContent = 'کپی'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(myChatId).then(done).catch(() => fallback());
+      } else fallback();
+      function fallback() {
+        const ta = document.createElement('textarea');
+        ta.value = myChatId; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch {}
+        ta.remove();
+      }
+    });
+
+    // ── ورود (فقط اگر نشست نیست) ──
+    let pendingPhone = '';
+    async function afterLogin() {
+      $('loginCard').style.display = 'none';
+      await refreshBind();
+    }
+
+    if (!VitrinAuth.current()) {
+      $('loginCard').style.display = '';
+    }
+
+    $('sendCodeBtn').addEventListener('click', async () => {
+      const phone = $('phoneInput').value.trim();
+      if (!phone) { showToast('شمارهٔ موبایل را وارد کن'); return; }
+      const btn = $('sendCodeBtn');
+      btn.disabled = true; btn.textContent = 'در حال ارسال...';
+      try {
+        await VitrinAuth.request(phone);
+        pendingPhone = VitrinAuth.normalizePhone(phone);
+        $('loginStepPhone').style.display = 'none';
+        $('loginStepCode').style.display = '';
+        $('codeInput').focus();
+      } catch (e) {
+        showToast(e.message || 'ارسال کد ناموفق بود');
+      } finally {
+        btn.disabled = false; btn.textContent = 'دریافت کد ورود';
+      }
+    });
+
+    $('verifyBtn').addEventListener('click', async () => {
+      const code = $('codeInput').value.trim();
+      if (code.length !== 5) { showToast('کد ۵ رقمی را کامل وارد کن'); return; }
+      const btn = $('verifyBtn');
+      btn.disabled = true; btn.textContent = 'در حال بررسی...';
+      try {
+        await VitrinAuth.verify(pendingPhone, code);
+        showToast('وارد شدی!');
+        await afterLogin();
+      } catch (e) {
+        showToast(e.message || 'کد درست نیست');
+      } finally {
+        btn.disabled = false; btn.textContent = 'ورود';
+      }
+    });
+
+    // ── اتصال ایتا با شناسهٔ خودکار ──
+    async function refreshBind() {
+      if (!myChatId) return;
+      $('bindCard').style.display = '';
+      $('bindIdEcho').textContent = faDigits(myChatId);
+      try {
+        const st = await VitrinAuth.eitaaStatus();
+        if (st.linked) {
+          $('bindDone').style.display = '';
+          $('bindFlow').style.display = 'none';
+        }
+      } catch {}
+    }
+
+    $('bindBtn').addEventListener('click', async () => {
+      if (!myChatId) { showToast('شناسهٔ ایتا پیدا نشد'); return; }
+      const btn = $('bindBtn');
+      btn.disabled = true; btn.textContent = 'در حال ارسال...';
+      try {
+        await VitrinAuth.eitaaBindRequest(myChatId);
+        $('bindCodeWrap').style.display = '';
+        showToast('کد اتصال در ایتا برایت فرستاده شد');
+      } catch (e) {
+        showToast(e.message || 'ارسال کد اتصال ناموفق بود');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'اتصال شناسهٔ ' + faDigits(myChatId) + ' به حسابم';
+      }
+    });
+
+    $('bindVerifyBtn').addEventListener('click', async () => {
+      const code = $('bindCodeInput').value.trim();
+      if (code.length !== 5) { showToast('کد ۵ رقمی را کامل وارد کن'); return; }
+      const btn = $('bindVerifyBtn');
+      btn.disabled = true;
+      try {
+        await VitrinAuth.eitaaBindVerify(code);
+        showToast('ایتای تو وصل شد ✓');
+        $('bindDone').style.display = '';
+        $('bindFlow').style.display = 'none';
+      } catch (e) {
+        showToast(e.message || 'تأیید اتصال ناموفق بود');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // اگر نشست هست، وضعیت اتصال را نشان بده
+    if (VitrinAuth.current()) refreshBind();
+  </script>
+</body>
+</html>

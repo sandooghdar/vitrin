@@ -64,6 +64,21 @@
     return r;
   }
 
+  // ورود با شناسهٔ عددی ایتا (بدون شماره): فقط برای حساب‌هایی که اتصال ایتا دارند؛
+  // کد ورود مستقیم در ایتا می‌آید.
+  async function requestByChat(chatId) {
+    const c = String(chatId || '').trim();
+    if (!/^\d{4,20}$/.test(c)) { const e = new Error('آیدی عددی ایتا معتبر نیست'); e.code = 'bad_chat_id'; throw e; }
+    return call('request', { chat_id: c });
+  }
+  async function verifyByChat(chatId, code) {
+    const c = String(chatId || '').trim();
+    if (!/^\d{4,20}$/.test(c)) { const e = new Error('آیدی عددی ایتا معتبر نیست'); e.code = 'bad_chat_id'; throw e; }
+    const r = await call('verify', { chat_id: c, code: String(code || '').replace(/\D/g, '') });
+    save({ token: r.token, user: r.user });
+    return r;
+  }
+
   async function me() {
     const s = load();
     if (!s) return null;
@@ -105,5 +120,5 @@
     return call('eitaa_bind_verify', { token: s.token, code: String(code || '').replace(/\D/g, '') });
   }
 
-  window.VitrinAuth = { request, verify, me, claim, logout, current, normalizePhone, eitaaStatus, eitaaBindRequest, eitaaBindVerify };
+  window.VitrinAuth = { request, requestByChat, verify, verifyByChat, me, claim, logout, current, normalizePhone, eitaaStatus, eitaaBindRequest, eitaaBindVerify };
 })();

@@ -28,6 +28,14 @@
     .field input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
     .field input.code { letter-spacing: 0.4em; text-align: center; font-size: 1.25rem; font-weight: 800; }
 
+    .login-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .ltab {
+      flex: 1; height: 38px; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--surface-2); color: var(--muted);
+      font: inherit; font-size: 0.8125rem; font-weight: 700; cursor: pointer;
+    }
+    .ltab.active { background: var(--text); color: var(--bg, #fff); border-color: var(--text); }
+
     .btn {
       width: 100%; height: 46px; border: none; border-radius: var(--radius);
       background: var(--text); color: var(--bg, #fff);
@@ -112,18 +120,31 @@
     <!-- مرحلهٔ ورود -->
     <section id="loginBox">
       <div class="card" id="stepPhone">
-        <h2>ورود با شمارهٔ موبایل</h2>
-        <p class="hint">شماره‌ات را بده؛ کد ورود ۵ رقمی اول در ایتا (اگر وصل کرده باشی) و بعد با پیامک برایت ارسال می‌شود.</p>
-        <div class="field">
-          <label for="phoneInput">شمارهٔ موبایل</label>
-          <input id="phoneInput" type="tel" inputmode="tel" placeholder="09xxxxxxxxx" autocomplete="tel">
+        <h2>ورود</h2>
+        <div class="login-tabs">
+          <button class="ltab active" id="tabPhone" type="button">با شمارهٔ موبایل</button>
+          <button class="ltab" id="tabChat" type="button">با شناسهٔ ایتا</button>
+        </div>
+        <div id="phoneMode">
+          <p class="hint">شماره‌ات را بده؛ کد ورود ۵ رقمی اول در ایتا (اگر وصل کرده باشی) و بعد با پیامک برایت ارسال می‌شود.</p>
+          <div class="field">
+            <label for="phoneInput">شمارهٔ موبایل</label>
+            <input id="phoneInput" type="tel" inputmode="tel" placeholder="09xxxxxxxxx" autocomplete="tel">
+          </div>
+        </div>
+        <div id="chatMode" style="display:none;">
+          <p class="hint">شناسهٔ عددی ایتایت را بده؛ کد ورود مستقیم در ایتا می‌آید، بدون پیامک. (فقط وقتی کار می‌کند که اتصال ایتا را یک‌بار ساخته باشی.)</p>
+          <div class="field">
+            <label for="chatIdInput">شناسهٔ عددی ایتا</label>
+            <input id="chatIdInput" type="text" inputmode="numeric" placeholder="مثلاً 279058397">
+          </div>
         </div>
         <button class="btn" id="sendCodeBtn">دریافت کد ورود</button>
       </div>
 
       <div class="card" id="stepCode" style="display:none;">
         <h2>کد ورود را وارد کن</h2>
-        <p class="hint">کد ۵ رقمی به شمارهٔ <b id="phoneEcho" style="direction:ltr;unicode-bidi:embed;"></b> پیامک شد.</p>
+        <p class="hint">کد ۵ رقمی برای <b id="phoneEcho" style="direction:ltr;unicode-bidi:embed;"></b> فرستاده شد.</p>
         <div class="field">
           <label for="codeInput">کد ورود</label>
           <input id="codeInput" class="code" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
@@ -178,7 +199,7 @@
           <button class="btn btn--ghost btn--small" id="eitaaUnlinkNote" type="button" disabled>اتصال: <span id="eitaaChatId"></span></button>
         </div>
         <div id="eitaaForm">
-          <p class="hint">مسیر گرفتن آیدی عددی: در ایتا لینک برنامهٔ ویترین را باز کن و «شروع» را بزن؛ بعد در eitaayar.ir/admin از منوی «برنامه» (نه کانال‌ها) آیدی عددی‌ات کنار نام کاربریت دیده می‌شود. آن را اینجا وارد کن تا کد اتصال در ایتا برایت بیاید.</p>
+          <p class="hint">راه آسان: برنامک «شناسهٔ من» ویترین را داخل ایتا باز کن — شناسهٔ عددی‌ات را خودش نشان می‌دهد و اتصال را با چند کلیک می‌سازد. راه دستی: در ایتا لینک برنامهٔ ویترین را باز کن و «شروع» را بزن؛ بعد در eitaayar.ir/admin از منوی «برنامه» (نه کانال‌ها) آیدی عددی‌ات را بردار و اینجا وارد کن تا کد اتصال در ایتا برایت بیاید.</p>
           <div class="claim-form">
             <input id="eitaaChatIdInput" type="text" inputmode="numeric" placeholder="آیدی عددی ایتا (chat_id)">
           </div>
@@ -226,7 +247,19 @@
     }
 
     let pendingPhone = '';
+    let pendingChatId = '';
+    let loginMode = 'phone'; // 'phone' | 'chat'
     let resendInterval = null;
+
+    function setLoginMode(mode) {
+      loginMode = mode;
+      $('tabPhone').classList.toggle('active', mode === 'phone');
+      $('tabChat').classList.toggle('active', mode === 'chat');
+      $('phoneMode').style.display = mode === 'phone' ? '' : 'none';
+      $('chatMode').style.display = mode === 'chat' ? '' : 'none';
+    }
+    $('tabPhone').addEventListener('click', () => setLoginMode('phone'));
+    $('tabChat').addEventListener('click', () => setLoginMode('chat'));
 
     function startResendTimer() {
       let left = 60;
@@ -251,6 +284,7 @@
       try {
         await VitrinAuth.request(phone);
         pendingPhone = VitrinAuth.normalizePhone(phone);
+        pendingChatId = '';
         $('phoneEcho').textContent = pendingPhone;
         $('stepPhone').style.display = 'none';
         $('stepCode').style.display = '';
@@ -263,13 +297,41 @@
       }
     }
 
+    async function requestCodeByChat(chatId) {
+      const btn = $('sendCodeBtn');
+      btn.disabled = true; btn.textContent = 'در حال ارسال...';
+      try {
+        await VitrinAuth.requestByChat(chatId);
+        pendingChatId = String(chatId).trim();
+        pendingPhone = '';
+        $('phoneEcho').textContent = 'ایتای تو (شناسهٔ ' + faDigits(pendingChatId) + ')';
+        $('stepPhone').style.display = 'none';
+        $('stepCode').style.display = '';
+        $('codeInput').focus();
+        startResendTimer();
+      } catch (e) {
+        showToast(e.message || 'ارسال کد ناموفق بود');
+      } finally {
+        btn.disabled = false; btn.textContent = 'دریافت کد ورود';
+      }
+    }
+
     $('sendCodeBtn').addEventListener('click', () => {
-      const phone = $('phoneInput').value.trim();
-      if (!phone) { showToast('شمارهٔ موبایل را وارد کن'); return; }
-      requestCode(phone);
+      if (loginMode === 'chat') {
+        const chatId = $('chatIdInput').value.trim();
+        if (!chatId) { showToast('شناسهٔ عددی ایتا را وارد کن'); return; }
+        requestCodeByChat(chatId);
+      } else {
+        const phone = $('phoneInput').value.trim();
+        if (!phone) { showToast('شمارهٔ موبایل را وارد کن'); return; }
+        requestCode(phone);
+      }
     });
 
-    $('resendBtn').addEventListener('click', () => requestCode(pendingPhone));
+    $('resendBtn').addEventListener('click', () => {
+      if (loginMode === 'chat') requestCodeByChat(pendingChatId);
+      else requestCode(pendingPhone);
+    });
     $('changePhoneBtn').addEventListener('click', () => {
       clearInterval(resendInterval);
       $('stepCode').style.display = 'none';
@@ -283,7 +345,8 @@
       const btn = $('verifyBtn');
       btn.disabled = true; btn.textContent = 'در حال بررسی...';
       try {
-        await VitrinAuth.verify(pendingPhone, code);
+        if (loginMode === 'chat') await VitrinAuth.verifyByChat(pendingChatId, code);
+        else await VitrinAuth.verify(pendingPhone, code);
         showToast('خوش آمدی!');
         clearInterval(resendInterval);
         showPanel();
