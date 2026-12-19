@@ -18,7 +18,8 @@
 -- ۱) کاربران
 create table if not exists public.app_users (
   id           bigint generated always as identity primary key,
-  phone        text        not null unique,
+  phone        text        unique,
+  eitaa_user_id bigint     unique,          -- شناسهٔ عددی ایتا (ورود با برنامک initData)
   display_name text,
   created_at   timestamptz not null default now()
 );

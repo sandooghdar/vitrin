@@ -32,6 +32,9 @@
 //   eitaa_bind_request {token, chat_id} → ارسال کد اتصال در ایتا
 //   eitaa_bind_verify  {token, code}    → ثبت اتصال ایتا (شماره → chat_id)
 //   eitaa_status {token}                → آیا ایتای کاربر وصل است؟
+//   eitaa_initdata_login {init_data}    → ورود داخل برنامک ایتا با initData
+//                                         (راستی‌آزمایی HMAC-SHA256 با توکن برنامه؛
+//                                         بدون شماره، بدون پیامک — تجربهٔ کافه ایتا)
 //
 // ── سهمیه ──
 // هر فراخوانی = ۱ invocation از ۵۰۰ تای ماهانه. ورود هر کاربر ۲ فراخوانی
@@ -202,6 +205,51 @@ async function sessionUser(REST: string, KEY: string, token: unknown): Promise<R
   if (!rows.length) return null;
   const users = await restSelect(REST, KEY, "app_users", `id=eq.${(rows[0] as Record<string, unknown>).user_id}&limit=1`);
   return users.length ? users[0] as Record<string, unknown> : null;
+}
+
+// ── اعتبارسنجی initData برنامک ایتا (ورود بدون شماره و بدون پیامک) ──
+// الگوی رسمی: hash = HMAC-SHA256(data_check_string, secret) که
+// secret = HMAC-SHA256("WebAppData", توکن برنامه) به‌صورت بایت خام.
+async function hmacBytes(key: Uint8Array, msg: string): Promise<Uint8Array> {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
+  return new Uint8Array(sig);
+}
+
+async function verifyEitaaInitData(initData: string): Promise<Record<string, unknown> | null> {
+  const APP_TOKEN = Deno.env.get("EITAA_APP_TOKEN") || "";
+  if (!APP_TOKEN || typeof initData !== "string" || initData.length < 10) return null;
+  const parts = initData.split("&").filter(Boolean);
+  const hashPair = parts.find((p) => p.startsWith("hash="));
+  if (!hashPair) return null;
+  const receivedHash = decodeURIComponent(hashPair.slice(5)).toLowerCase();
+  const bodyPairs = parts.filter((p) => !p.startsWith("hash="));
+  bodyPairs.sort((a, b) => {
+    const ka = a.slice(0, a.indexOf("=")), kb = b.slice(0, b.indexOf("="));
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+  const dataCheckString = bodyPairs.join("\n");
+  const secretKey = await hmacBytes(new TextEncoder().encode("WebAppData"), APP_TOKEN);
+  const computed = await hmacBytes(secretKey, dataCheckString);
+  const computedHex = [...computed].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (computedHex !== receivedHash) return null;
+
+  const fields: Record<string, string> = {};
+  for (const p of bodyPairs) {
+    const i = p.indexOf("=");
+    if (i > 0) fields[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1));
+  }
+  // تازگی داده: اگر auth_date بود، بیش از ۲۴ ساعت قبول نیست
+  if (fields.auth_date) {
+    const ts = Number(fields.auth_date) * 1000;
+    if (!Number.isFinite(ts) || Date.now() - ts > 24 * 60 * 60 * 1000) return null;
+  }
+  if (!fields.user) return null;
+  try {
+    return JSON.parse(fields.user) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -424,7 +472,62 @@ Deno.serve(async (req) => {
       } else {
         await restInsert(REST, KEY, "eitaa_links", { phone, chat_id: row.chat_id });
       }
+      // هویت ایتا روی خود کاربر هم ثبت می‌شود (برای ورود با برنامک)
+      if (!user.eitaa_user_id) {
+        await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { eitaa_user_id: row.chat_id });
+      }
       return json({ ok: true, chat_id: row.chat_id });
+    }
+
+    // ─────────────── eitaa_initdata_login: ورود با برنامک ایتا (بدون شماره، بدون پیامک) ──
+    // فقط داخل ایتا کار می‌کند: initData امضاشدهٔ ایتا با توکن برنامه راستی‌آزمایی
+    // می‌شود؛ اگر کاربر با این شناسه نبود، ساخته می‌شود و نشست می‌گیرد.
+    if (action === "eitaa_initdata_login") {
+      const initData = typeof body.init_data === "string" ? body.init_data : "";
+      const eitaaUser = await verifyEitaaInitData(initData);
+      if (!eitaaUser || typeof eitaaUser.id !== "number") {
+        return fail("bad_initdata", "دادهٔ برنامک معتبر نیست؛ این صفحه باید داخل ایتا باز شود", 401);
+      }
+      const chatId = String(eitaaUser.id);
+      const name = [eitaaUser.first_name, eitaaUser.last_name].filter(Boolean).join(" ").trim() || null;
+
+      // ۱) کاربر با همین هویت ایتا
+      let user: Record<string, unknown> | null = null;
+      const byEitaa = await restSelect(REST, KEY, "app_users", `eitaa_user_id=eq.${chatId}&limit=1`);
+      if (byEitaa.length) {
+        user = byEitaa[0] as Record<string, unknown>;
+      } else {
+        // ۲) کاربر شماره‌ای که قبلاً همین شناسه به‌اش وصل شده (eitaa_links)
+        const links = await restSelect(REST, KEY, "eitaa_links", `select=phone&chat_id=eq.${chatId}&limit=1`);
+        if (links.length) {
+          const phone = String((links[0] as Record<string, unknown>).phone);
+          const byPhone = await restSelect(REST, KEY, "app_users", `phone=eq.${phone}&limit=1`);
+          if (byPhone.length) {
+            user = byPhone[0] as Record<string, unknown>;
+            if (!user.eitaa_user_id) {
+              await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { eitaa_user_id: chatId });
+              user.eitaa_user_id = chatId;
+            }
+          }
+        }
+      }
+      // ۳) کاربر تازهٔ بدون شماره
+      if (!user) {
+        user = await restInsert(REST, KEY, "app_users", { phone: null, eitaa_user_id: chatId, display_name: name });
+      }
+      if (name && !user.display_name) {
+        await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { display_name: name });
+        user.display_name = name;
+      }
+
+      const token = randomToken();
+      const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      await restInsert(REST, KEY, "sessions", { token, user_id: user.id, expires_at: expiresAt });
+      return json({
+        ok: true,
+        token,
+        user: { id: user.id, phone: user.phone, display_name: user.display_name, chat_id: chatId },
+      });
     }
 
     // ─────────────── eitaa_status: اتصال ایتای کاربر ───────────────
@@ -432,7 +535,10 @@ Deno.serve(async (req) => {
       const user = await sessionUser(REST, KEY, body.token);
       if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
       const links = await restSelect(REST, KEY, "eitaa_links", `select=chat_id&phone=eq.${String(user.phone)}&limit=1`);
-      return json({ ok: true, linked: links.length > 0, chat_id: links.length ? (links[0] as Record<string, unknown>).chat_id : null });
+      // کاربرِ ساخته‌شده از برنامک، خودش هویت ایتا دارد حتی بدون ردیف در eitaa_links
+      const linked = links.length > 0 || user.eitaa_user_id != null;
+      const chatId = links.length ? (links[0] as Record<string, unknown>).chat_id : (user.eitaa_user_id ?? null);
+      return json({ ok: true, linked, chat_id: chatId });
     }
 
     return fail("bad_action", "اکشن ناشناخته است");

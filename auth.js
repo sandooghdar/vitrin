@@ -79,6 +79,14 @@
     return r;
   }
 
+  // ورود داخل برنامک ایتا: initData امضاشدهٔ ایتا؛ بدون شماره و بدون پیامک.
+  // فقط وقتی کار می‌کند که صفحه داخل ایتا باز شده باشد.
+  async function loginWithInitData(initData) {
+    const r = await call('eitaa_initdata_login', { init_data: String(initData || '') });
+    save({ token: r.token, user: r.user });
+    return r;
+  }
+
   async function me() {
     const s = load();
     if (!s) return null;
@@ -120,5 +128,5 @@
     return call('eitaa_bind_verify', { token: s.token, code: String(code || '').replace(/\D/g, '') });
   }
 
-  window.VitrinAuth = { request, requestByChat, verify, verifyByChat, me, claim, logout, current, normalizePhone, eitaaStatus, eitaaBindRequest, eitaaBindVerify };
+  window.VitrinAuth = { request, requestByChat, verify, verifyByChat, loginWithInitData, me, claim, logout, current, normalizePhone, eitaaStatus, eitaaBindRequest, eitaaBindVerify };
 })();

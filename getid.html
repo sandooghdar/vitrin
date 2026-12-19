@@ -84,6 +84,8 @@
         این صفحه باید داخل اپ ایتا باز شود تا شناسه‌ات را نشان دهد. اگر داخل ایتا هستی، برنامک را ببند و دوباره باز کن.
       </div>
       <p class="hint" style="margin-top:12px;">این عدد آدرس ایتای توست؛ ویترینم کد ورود را به همین شناسه در ایتا می‌فرستد (رایگان، بدون پیامک).</p>
+      <button class="btn" id="initLoginBtn" style="margin-top:4px;">ورود با ایتا — بدون شماره و پیامک</button>
+      <p class="hint" id="initLoginHint" style="margin-top:8px; display:none;"></p>
     </section>
 
     <!-- ورود (اگر نشست نیست) -->
@@ -171,6 +173,32 @@
         ta.value = myChatId; document.body.appendChild(ta); ta.select();
         try { document.execCommand('copy'); done(); } catch {}
         ta.remove();
+      }
+    });
+
+    // ── ورود با ایتا (initData): بدون شماره و بدون پیامک ──
+    $('initLoginBtn').addEventListener('click', async () => {
+      const btn = $('initLoginBtn');
+      let raw = null;
+      try { raw = window.Eitaa && window.Eitaa.WebApp && window.Eitaa.WebApp.initData; } catch {}
+      if (!myChatId || !raw) {
+        showToast('این دکمه فقط داخل ایتا کار می‌کند');
+        return;
+      }
+      btn.disabled = true; btn.textContent = 'در حال ورود...';
+      try {
+        await VitrinAuth.loginWithInitData(raw);
+        showToast('وارد شدی! ایتای تو هم به حسابت وصل است ✓');
+        $('loginCard').style.display = 'none';
+        await refreshBind();
+      } catch (e) {
+        const h = $('initLoginHint');
+        h.style.display = '';
+        h.textContent = 'ورود خودکار نشد (' + (e.message || 'خطا') + '). می‌توانی با شمارهٔ موبایل وارد شوی.';
+        $('loginCard').style.display = '';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ورود با ایتا — بدون شماره و پیامک';
       }
     });
 
