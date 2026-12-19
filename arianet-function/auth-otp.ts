@@ -266,7 +266,15 @@ Deno.serve(async (req) => {
         phone, code_hash: codeHash, expires_at: expiresAt,
       });
 
-      const channel = await sendCodeEverywhere(REST, KEY, phone, code, `vtr-otp-${row.id}`);
+      // ورود با شناسهٔ ایتا: ارسال فقط در ایتا؛ اگر خطا داد متن واقعی‌اش به کاربر
+      // می‌رسد (نه fallback پیامکی) تا علت (توکن/دسترسی/اعتبار) مشخص شود.
+      let channel: string;
+      if (chatIdRaw) {
+        await sendEitaa(chatIdRaw, `کد ورود ویترینم: ${code}\nاین کد تا ۱۰ دقیقه اعتبار دارد.`);
+        channel = "eitaa";
+      } else {
+        channel = await sendCodeEverywhere(REST, KEY, phone, code, `vtr-otp-${row.id}`);
+      }
       return json({ ok: true, channel, expires_in: OTP_TTL_MIN * 60 });
     }
 
