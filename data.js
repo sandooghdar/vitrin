@@ -210,25 +210,17 @@
       // قفل تراکنشی + افزایش شمارنده در همان تراکنش). مسیر قدیمی
       // (INSERT + PATCH مرورگری) حذف شده است: اگر RPC در دسترس نباشد،
       // رأی ثبت نمی‌شود و خطا می‌دهد.
-      // دو نکتهٔ سازگاری با REST آریانت:
-      // ۱) cast_vote چون داده می‌نویسد VOLATILE است و GET روی تابع
-      //    VOLATILE خطای 405 می‌دهد؛ پس روش POST است.
-      // ۲) عدد JSON برای آرگومان bigint تطبیق نمی‌شود (خطای 42883)؛
-      //    پس آرگومان‌ها به‌صورت متن در query string می‌روند. اگر آن
-      //    مسیر هم 404/42883 داد، یک بار با بدنهٔ JSON رشته‌ای تلاش می‌شود.
-      const rpcUrl = `rpc/cast_vote?p_channel_id=${encodeURIComponent(channelId)}&p_visitor=${encodeURIComponent(this.userId)}`;
+      // سازگاری با REST آریانت (هر دو در عمل آزموده شد):
+      // • cast_vote داده می‌نویسد (VOLATILE) → روش باید POST باشد.
+      // • آرگومان‌ها در query stringِ POST به‌عنوان فیلتر خوانده می‌شوند
+      //   (خطای PGRST100) و عدد JSON با bigint تطبیق نمی‌کند (42883)؛
+      //   پس آرگومان‌ها به‌صورت رشته در بدنهٔ JSON می‌روند و نوع آرگومان
+      //   تابع هم در دیتابیس text است (تبدیل داخل خود تابع).
       try {
-        let res;
-        try {
-          res = await api(rpcUrl, { method: 'POST', body: '{}' });
-        } catch (e1) {
-          const m1 = String((e1 && e1.message) || e1);
-          if (!/404|42883|PGRST202/i.test(m1)) throw e1;
-          res = await api('rpc/cast_vote', {
-            method: 'POST',
-            body: JSON.stringify({ p_channel_id: String(channelId), p_visitor: this.userId }),
-          });
-        }
+        const res = await api('rpc/cast_vote', {
+          method: 'POST',
+          body: JSON.stringify({ p_channel_id: String(channelId), p_visitor: this.userId }),
+        });
         const newCount = Array.isArray(res)
           ? Number(res[0]?.cast_vote ?? res[0]?.votes ?? res[0])
           : Number(res);

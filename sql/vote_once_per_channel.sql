@@ -29,11 +29,17 @@ delete from public.votes v
 create unique index if not exists votes_one_per_visitor_channel
   on public.votes (user_id, channel_id);
 
--- ── ۳) cast_vote: چک رأی تکراری بدون شرط تاریخ ──
+-- ── ۳) cast_vote: چک رأی تکراری بدون شرط تاریخ + آرگومان‌های متنی ──
 -- همان تابع نسخهٔ ۲ است (سقف روزانه + قفل تراکنشی + افزایش شمارندهٔ
--- اتمیک)؛ فقط چک «vtr_already» از «همین کانال امروز» به «همین کانال
--- در هر روزی» تغییر می‌کند.
-create or replace function public.cast_vote(p_channel_id bigint, p_visitor text)
+-- اتمیک)؛ دو تغییر:
+--   الف) چک «vtr_already» از «همین کانال امروز» به «همین کانال در هر
+--   روزی» تغییر می‌کند (قانون یک رأی در کل زمان).
+--   ب) آرگومان‌ها هر دو text هستند تا REST آریانت بدون هیچ تبدیل نوعی
+--   بتواند تابع را تطبیق دهد (عدد JSON با bigint تطبیق نمی‌کرد و خطای
+--   42883 می‌داد؛ پارامتر query در POST هم به‌عنوان فیلتر خوانده می‌شد
+--   و خطای PGRST100 می‌داد). تبدیل به bigint داخل خود تابع انجام می‌شود.
+drop function if exists public.cast_vote(bigint, text);
+create or replace function public.cast_vote(p_channel_id text, p_visitor text)
 returns integer
 language plpgsql
 security definer
@@ -43,10 +49,15 @@ declare
   v_today date;
   v_used int;
   v_new_votes int;
+  v_channel bigint;
 begin
   if p_visitor is null or length(trim(p_visitor)) = 0 or length(p_visitor) > 64 then
     raise exception 'vtr_bad_visitor';
   end if;
+  if p_channel_id is null or p_channel_id !~ '^[0-9]+$' then
+    raise exception 'vtr_no_channel';
+  end if;
+  v_channel := p_channel_id::bigint;
 
   -- قفل تراکنشی: رأی‌های هم‌زمانِ یک بازدیدکننده سری می‌شوند
   perform pg_advisory_xact_lock(hashtext('vtr:' || p_visitor));
@@ -64,29 +75,29 @@ begin
   -- هر کانال فقط یک رأی از هر بازدیدکننده در کل زمان (بدون شرط تاریخ)
   if exists (
     select 1 from public.votes
-    where user_id = p_visitor and channel_id = p_channel_id
+    where user_id = p_visitor and channel_id = v_channel
   ) then
     raise exception 'vtr_already';
   end if;
 
-  if not exists (select 1 from public.channels where id = p_channel_id) then
+  if not exists (select 1 from public.channels where id = v_channel) then
     raise exception 'vtr_no_channel';
   end if;
 
   insert into public.votes (channel_id, user_id, date)
-    values (p_channel_id, p_visitor, v_today);
+    values (v_channel, p_visitor, v_today);
 
   update public.channels
     set votes = coalesce(votes, 0) + 1
-    where id = p_channel_id
+    where id = v_channel
     returning votes into v_new_votes;
 
   return v_new_votes;
 end;
 $$;
 
-revoke all on function public.cast_vote(bigint, text) from public;
-grant execute on function public.cast_vote(bigint, text) to anon, authenticated;
+revoke all on function public.cast_vote(text, text) from public;
+grant execute on function public.cast_vote(text, text) to anon, authenticated;
 
 -- ── ۴) بروزرسانی شمارندهٔ کانال‌ها بعد از پاک‌سازی ──
 -- چون رأی‌های تکراری قدیمی حذف شدند، شمارندهٔ channels.votes باید از
