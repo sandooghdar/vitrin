@@ -275,3 +275,43 @@ body.ready       .card--skeleton { display: none; }
   padding: 32px 16px; color: var(--muted); font-size: 0.875rem;
 }
 .empty svg { width: 48px; height: 48px; opacity: 0.4; margin-bottom: 8px; }
+
+/* ── راهنمای تصویری ورود با شناسهٔ ایتا (۴ گام، آیکون فلت مینیمال) ──
+   مشترک بین profile.html (صفحهٔ ورود + تب راهنما) و register.html (گیت ثبت کانال) */
+.guide { padding: 4px 0; }
+.guide-step { display: flex; gap: 12px; position: relative; padding-bottom: 18px; }
+.guide-step:last-child { padding-bottom: 4px; }
+.guide-step::before {
+  content: ''; position: absolute; right: 19px; top: 44px; bottom: 2px;
+  width: 2px; background: var(--border); border-radius: 2px;
+}
+.guide-step:last-child::before { display: none; }
+.guide-ico {
+  width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--radius);
+  display: grid; place-items: center; color: #fff; position: relative; z-index: 1;
+}
+.guide-ico svg { width: 19px; height: 19px; }
+.guide-ico--blue   { background: #2563EB; }
+.guide-ico--green  { background: #059669; }
+.guide-ico--orange { background: #EA580C; }
+.guide-ico--purple { background: #7C3AED; }
+.guide-body { flex: 1; min-width: 0; padding-top: 2px; }
+.guide-body h4 { margin: 0 0 3px; font-size: 0.875rem; font-weight: 800; }
+.guide-body h4 small {
+  font-size: 0.6875rem; font-weight: 700; margin-inline-start: 6px;
+  color: var(--muted);
+}
+.guide-body p { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.9; }
+.guide-body a { color: var(--text); font-weight: 700; text-decoration: underline; }
+.guide-cta {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+  height: 36px; padding: 0 14px; border-radius: var(--radius);
+  background: var(--text); color: var(--bg, #fff);
+  font-size: 0.78rem; font-weight: 700; text-decoration: none;
+}
+.guide-cta svg { width: 15px; height: 15px; }
+.guide-note {
+  margin-top: 12px; padding: 10px 12px; border-radius: var(--radius);
+  background: rgba(124, 58, 237, 0.07); border: 1px solid rgba(124, 58, 237, 0.18);
+  font-size: 0.75rem; color: var(--text-2, var(--text)); line-height: 1.9;
+}

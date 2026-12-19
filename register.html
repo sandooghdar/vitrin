@@ -87,12 +87,12 @@
     /* ── گیت ورود: ثبت کانال فقط برای واردشده‌ها ── */
     .gate-card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 16px; padding: 28px 20px; text-align: center;
+      border-radius: var(--radius); padding: 28px 20px; text-align: center;
       margin-top: 8px;
     }
     .gate-ico {
       width: 56px; height: 56px; margin: 0 auto 14px;
-      border-radius: 18px; display: grid; place-items: center;
+      border-radius: var(--radius); display: grid; place-items: center;
       background: rgba(245, 158, 11, 0.14); color: #D97706;
     }
     .gate-ico svg { width: 26px; height: 26px; }
@@ -105,11 +105,8 @@
       color: #fff; font-weight: 700; font-size: 0.9375rem;
       text-decoration: none; border: none; font-family: inherit;
     }
-    .gate-guide {
-      display: block; margin-top: 14px; font-size: 0.78rem;
-      color: var(--muted); text-decoration: none;
-    }
-    .gate-guide b { color: var(--text-2); }
+    .gate-divider { height: 1px; background: var(--border); margin: 20px 0 14px; }
+    .gate-guide-title { font-size: 0.8125rem; font-weight: 800; margin: 0 0 12px; text-align: right; }
   </style>
 </head>
 <body>
@@ -136,7 +133,9 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
         ورود / ساخت حساب
       </a>
-      <a class="gate-guide" href="profile.html#guide">راهنمای ورود با شناسهٔ ایتا در پنل کاربری</a>
+      <div class="gate-divider"></div>
+      <p class="gate-guide-title">چطور عضو ویترینم شوم؟ (۴ گام)</p>
+      <div id="gateGuide"></div>
     </div>
 
     <div id="formSection">
@@ -216,6 +215,7 @@
 
   <script src="config.js"></script>
   <script src="auth.js"></script>
+  <script src="guide.js"></script>
   <script src="data.js"></script>
   <script>
     const FA = '۰۱۲۳۴۵۶۷۸۹';
@@ -230,6 +230,9 @@
     const catSelect = document.getElementById('category');
     const toastEl = document.getElementById('toast');
     const loginGate = document.getElementById('loginGate');
+
+    // راهنمای تصویری عضویت، داخل گیت (برای کسی که هنوز عضو نشده)
+    document.getElementById('gateGuide').innerHTML = VitrinGuide.html();
 
     // گیت ورود: بدون حساب کاربری، فرم ثبت کانال نمایش داده نمی‌شود
     function hasSession() { return window.VitrinAuth && VitrinAuth.current(); }
