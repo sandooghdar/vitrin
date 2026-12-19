@@ -239,7 +239,7 @@
         // در هر دو حالت رأی ثبت نمی‌شود (امنیت بر سازگاری مقدم است).
         // msg کوتاه برای نمایش در توست، تا بدون کنسول هم قابل تشخیص باشد
         console.warn('cast_vote خطا داد:', msg);
-        return { ok: false, reason: 'error', msg: msg.slice(0, 80) };
+        return { ok: false, reason: 'error', msg: msg.slice(0, 220) };
       }
     },
 
