@@ -208,20 +208,35 @@ async function sessionUser(REST: string, KEY: string, token: unknown): Promise<R
 }
 
 // ── اعتبارسنجی initData برنامک ایتا (ورود بدون شماره و بدون پیامک) ──
-// الگوی رسمی: hash = HMAC-SHA256(data_check_string, secret) که
-// secret = HMAC-SHA256("WebAppData", توکن برنامه) به‌صورت بایت خام.
+// الگوی رسمی کیت ایتا (github.com/eitaa-dev/kit):
+//   secret = HMAC-SHA256(key="WebAppData", msg=توکن برنامه) به‌صورت بایت خام
+//   hash   = HMAC-SHA256(key=secret, msg=data_check_string)
+// data_check_string = جفت‌های key=value (بدون hash) مرتب بر اساس کلید، جدا با \n
+// اگر امضای رسمی نخواند، یک واریانت جایگزین (توکن مستقیم به‌عنوان کلید) هم
+// امتحان می‌شود و نتیجه در لاگ ثبت می‌شود تا الگوریتم واقعی ایتا معلوم بماند.
+// برگشت: { ok, user?, reason? } — reason برای پیام دقیق به کاربر:
+//   no_token | bad_format | bad_hash | stale | no_user | bad_user_id
 async function hmacBytes(key: Uint8Array, msg: string): Promise<Uint8Array> {
   const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
   return new Uint8Array(sig);
 }
 
-async function verifyEitaaInitData(initData: string): Promise<Record<string, unknown> | null> {
+function hex(bytes: Uint8Array): string {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const INITDATA_MAX_AGE_MS = 60 * 60 * 1000;      // توصیهٔ رسمی کیت: ۳۶۰۰ ثانیه
+const INITDATA_CLOCK_SKEW_MS = 60 * 1000;        // رواداری ساعت
+
+async function verifyEitaaInitData(initData: string): Promise<{ ok: boolean; user?: Record<string, unknown>; reason?: string }> {
   const APP_TOKEN = Deno.env.get("EITAA_APP_TOKEN") || "";
-  if (!APP_TOKEN || typeof initData !== "string" || initData.length < 10) return null;
+  if (!APP_TOKEN) return { ok: false, reason: "no_token" };
+  if (typeof initData !== "string" || initData.length < 10) return { ok: false, reason: "bad_format" };
+
   const parts = initData.split("&").filter(Boolean);
   const hashPair = parts.find((p) => p.startsWith("hash="));
-  if (!hashPair) return null;
+  if (!hashPair) return { ok: false, reason: "bad_format" };
   const receivedHash = decodeURIComponent(hashPair.slice(5)).toLowerCase();
   const bodyPairs = parts.filter((p) => !p.startsWith("hash="));
   bodyPairs.sort((a, b) => {
@@ -229,26 +244,41 @@ async function verifyEitaaInitData(initData: string): Promise<Record<string, unk
     return ka < kb ? -1 : ka > kb ? 1 : 0;
   });
   const dataCheckString = bodyPairs.join("\n");
-  const secretKey = await hmacBytes(new TextEncoder().encode("WebAppData"), APP_TOKEN);
-  const computed = await hmacBytes(secretKey, dataCheckString);
-  const computedHex = [...computed].map((b) => b.toString(16).padStart(2, "0")).join("");
-  if (computedHex !== receivedHash) return null;
+
+  // واریانت ۱ (رسمی کیت): secret = HMAC("WebAppData", token)
+  const secretOfficial = await hmacBytes(new TextEncoder().encode("WebAppData"), APP_TOKEN);
+  const computedOfficial = hex(await hmacBytes(secretOfficial, dataCheckString));
+  if (computedOfficial !== receivedHash) {
+    // واریانت ۲: توکن مستقیم به‌عنوان کلید (اگر ایتا الگوی دیگری پیاده کرده باشد)
+    const computedDirect = hex(await hmacBytes(new TextEncoder().encode(APP_TOKEN), dataCheckString));
+    if (computedDirect !== receivedHash) {
+      console.error("initData امضا تأیید نشد (bad_hash)؛ طول توکن:", APP_TOKEN.length);
+      return { ok: false, reason: "bad_hash" };
+    }
+    console.warn("initData با واریانت توکن‌مستقیم تأیید شد (الگوریتم ایتا با کیت فرق دارد)");
+  }
 
   const fields: Record<string, string> = {};
   for (const p of bodyPairs) {
     const i = p.indexOf("=");
     if (i > 0) fields[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1));
   }
-  // تازگی داده: اگر auth_date بود، بیش از ۲۴ ساعت قبول نیست
+  // تازگی داده: طبق توصیهٔ کیت، بیش از ۱ ساعت (با رواداری ۶۰ ثانیه) قبول نیست
   if (fields.auth_date) {
     const ts = Number(fields.auth_date) * 1000;
-    if (!Number.isFinite(ts) || Date.now() - ts > 24 * 60 * 60 * 1000) return null;
+    if (!Number.isFinite(ts) || Date.now() - ts > INITDATA_MAX_AGE_MS + INITDATA_CLOCK_SKEW_MS) {
+      return { ok: false, reason: "stale" };
+    }
   }
-  if (!fields.user) return null;
+  if (!fields.user) return { ok: false, reason: "no_user" };
   try {
-    return JSON.parse(fields.user) as Record<string, unknown>;
+    const user = JSON.parse(fields.user) as Record<string, unknown>;
+    // شناسه: عدد یا رشتهٔ عددی هر دو قبول است
+    const idOk = typeof user.id === "number" || (typeof user.id === "string" && /^\d+$/.test(user.id));
+    if (!idOk) return { ok: false, reason: "bad_user_id" };
+    return { ok: true, user };
   } catch {
-    return null;
+    return { ok: false, reason: "no_user" };
   }
 }
 
@@ -484,11 +514,21 @@ Deno.serve(async (req) => {
     // می‌شود؛ اگر کاربر با این شناسه نبود، ساخته می‌شود و نشست می‌گیرد.
     if (action === "eitaa_initdata_login") {
       const initData = typeof body.init_data === "string" ? body.init_data : "";
-      const eitaaUser = await verifyEitaaInitData(initData);
-      if (!eitaaUser || typeof eitaaUser.id !== "number") {
-        return fail("bad_initdata", "دادهٔ برنامک معتبر نیست؛ این صفحه باید داخل ایتا باز شود", 401);
+      const v = await verifyEitaaInitData(initData);
+      if (!v.ok || !v.user) {
+        const why: Record<string, string> = {
+          no_token: "توکن برنامه (EITAA_APP_TOKEN) در تنظیمات تابع نیست",
+          bad_format: "دادهٔ برنامک ناقص است؛ این صفحه باید داخل ایتا باز شود",
+          bad_hash: "امضای initData با توکن برنامه تأیید نشد؛ احتمالاً توکن EITAA_APP_TOKEN مال برنامه‌ای نیست که این برنامک زیر آن ثبت شده",
+          stale: "دادهٔ برنامک کهنه است؛ برنامک را ببند و دوباره باز کن",
+          no_user: "دادهٔ کاربر در initData نیست",
+          bad_user_id: "شناسهٔ کاربر در initData معتبر نیست",
+        };
+        return fail("bad_initdata", why[v.reason || "bad_format"] || "دادهٔ برنامک معتبر نیست", 401);
       }
-      const chatId = String(eitaaUser.id);
+      const eitaaUser = v.user;
+      const rawId = eitaaUser.id;
+      const chatId = String(typeof rawId === "number" ? rawId : String(rawId).trim());
       const name = [eitaaUser.first_name, eitaaUser.last_name].filter(Boolean).join(" ").trim() || null;
 
       // ۱) کاربر با همین هویت ایتا

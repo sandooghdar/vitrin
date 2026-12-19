@@ -1,7 +1,7 @@
 # وضعیت پروژهٔ ویترینم
 
 > سند مرجع برای هر دستیاری که این پروژه را ادامه می‌دهد.
-> آخرین به‌روزرسانی: ۱۹ آذر ۱۴۰۵ (۲۰۲۶-۱۲-۱۹) — ✅ **پروندهٔ رأی بسته شد:** ریشهٔ قطعی 42883 ستون `date` از نوع text در جدول votes بود (مقایسهٔ text = date)؛ فیکس متنی اعمال شد و کاربر تأیید کرد رأی ثبت می‌شود و رأی دوباره «قبلاً رأی دادی» می‌دهد. گام بعدی: اجرای بستهٔ RLS (`sql/rls_enable.sql`) در پنل + `select public.sync_vote_counts();`. قانون رأی: هر کانال فقط یک رأی در کل زمان، سقف ۳ رأی در روز.
+> آخرین به‌روزرسانی: ۱۹ آذر ۱۴۰۵ (۲۰۲۶-۱۲-۱۹) — ورود با برنامک ایتا (initData): تابع auth-otp اکشن `eitaa_initdata_login` با اعتبارسنجی HMAC-SHA256 رسمی ایتا گرفت؛ profile.html ورود خودکار داخل برنامک؛ getid.html برنامک «شناسهٔ من». استقرار تابع با `baas_deployFunction` مستقیم (نه گیت — ریپوی آریانت hello اضافه دارد و سقف ۳ تابع پلن free پر است).
 > زبان کار با کاربر: فقط فارسی. کاربر فقط با گوشی کار می‌کند و کامپیوتر ندارد.
 
 ---
@@ -43,9 +43,10 @@
 | `admin.html` | پنل مدیریت: سه تب داشبورد/کانال‌ها/نیازها؛ خواندن‌ها REST مستقیم (رایگان)، فقط تغییرات و گزارش‌ها از تابع admin؛ ورود با رمز در sessionStorage؛ noindex و نشانگر نسخهٔ دیدنی |
 | `arianet-function/admin.ts` | کد تابع `admin` در آریانت (این فایل در پنل آریانت کپی و Deploy می‌شود): اکشن‌های بسته، چک X-Admin-Password در اولین خط، حذف آبشاری |
 | `poster.html` | ساخت پوستر کانال با QR |
-| `profile.html` | پنل کاربری («تب من»): ورود با شماره تلفن (کد پیامکی)، شناسهٔ کاربری، «کانال‌های من» با کد مالکیت + کپی، وصل‌کردن کانال قدیمی با کد، خروج |
-| `auth.js` | `VitrinAuth`: سمت مرورگر — نرمال‌سازی شماره (فارسی/+۹۸)، request/verify/me/claim، نشست در localStorage (`vtr_session`) |
-| `arianet-function/auth-otp.ts` | کد تابع `auth-otp` در آریانت (در پنل کپی و Deploy می‌شود): ارسال کد با وب‌سرویس پیامک آریانت (`POST /sms/v1/verify/lookup`، قالب + توکن در Secret)، ساخت نشست، ادعای مالکیت. سقف: ۱ کد در دقیقه، ۵ در شبانه‌روز، ۵ حدس |
+| `profile.html` | پنل کاربری («تب من»): ورود با شماره تلفن (کد پیامکی)، ورود خودکار با initData وقتی سایت داخل برنامک ایتا باز شود، شناسهٔ کاربری، «کانال‌های من» با کد مالکیت + کپی، وصل‌کردن کانال قدیمی با کد، خروج |
+| `getid.html` | برنامک «شناسهٔ من» (در ایتا باز می‌شود): نمایش شناسهٔ عددی ایتا از `initDataUnsafe.user.id` با کپی، ورود خودکار با initData، اتصال شناسه به حساب |
+| `auth.js` | `VitrinAuth`: سمت مرورگر — نرمال‌سازی شماره (فارسی/+۹۸)، request/verify/me/claim، `loginWithInitData`، اتصال ایتا (bind)، نشست در localStorage (`vtr_session`) |
+| `arianet-function/auth-otp.ts` | کد تابع `auth-otp` در آریانت: ارسال کد (اول ایتا، fallback پیامک آریانت)، ساخت نشست، ادعای مالکیت، اکشن‌های اتصال شناسهٔ ایتا (`eitaa_bind_*`) و **ورود با initData** (`eitaa_initdata_login` با HMAC-SHA256 رسمی ایتا). استقرار: مستقیم با baas_deployFunction (نه گیت) |
 | `sql/user_auth.sql` | جدول‌های `app_users` / `otp_codes` / `sessions` + ستون `channels.owner_user_id` + RLS بسته برای مرورگر (دسترسی فقط از تابع با Service Key) |
 | `data.js` | `Store`: خواندن/نوشتن آریانت، کش localStorage (`wv_cache_v2`)، رأی، ثبت، `computeScores`، `getRankings` |
 | `config.js` | `APP_CONFIG`: آدرس API، Anon Key، دسته‌ها، سقف رأی روزانه (۳) |
@@ -73,8 +74,18 @@
 - `app_users`: `id, phone (یکتا), display_name, created_at`
 - `otp_codes`: `phone, code_hash (SHA-256 با OTP_PEPPER اختیاری), expires_at (۱۰ دقیقه), used, attempts, created_at`
 - `sessions`: `token (تصادفی ۶۴ نویسه), user_id, expires_at (۳۰ روز), created_at`
+- `eitaa_links`: `phone, chat_id (یکتا), created_at` — اتصال شمارهٔ حساب به شناسهٔ عددی ایتا؛ ورود با شناسه و ارسال کد در ایتا از این جدول می‌گذرد
+- `eitaa_binds`: `phone, chat_id, code_hash, expires_at, created_at` — کد اتصال شناسه به حساب (اکشن‌های `eitaa_bind_request/verify`)
 - `channels.owner_user_id` (nullable): کانال‌های قدیمی null می‌مانند و با اکشن `claim` تابع auth-otp (شناسه + کد مالکیت) وصل می‌شوند؛ کانال تازه هنگام ثبت اگر کاربر وارد شده باشد خودکار وصل می‌شود (register.html).
-- RLS روی هر سه جدول روشن و بدون هیچ policy = مرورگر هیچ دسترسی‌ای ندارد؛ فقط تابع auth-otp با Service Key.
+- RLS روی همهٔ جدول‌های احراز روشن و بدون هیچ policy = مرورگر هیچ دسترسی‌ای ندارد؛ فقط تابع auth-otp با Service Key.
+
+### ورود با برنامک ایتا (initData) — ۱۹ آذر ۱۴۰۵
+- الگوریتم رسمی (ریپوی `github.com/eitaa-dev/kit`): `secret = HMAC-SHA256(key="WebAppData", msg=توکن برنامه)` به‌صورت بایت خام؛ `hash = HMAC-SHA256(secret, data_check_string)`؛ data_check_string = جفت‌های key=value (بدون hash) مرتب بر کلید، جدا با `\n`؛ تازگی `auth_date` حداکثر ۱ ساعت + رواداری ۶۰ ثانیه. `user.id` عدد یا رشتهٔ عددی پذیرفته می‌شود.
+- اکشن `eitaa_initdata_login {init_data}`: اعتبارسنجی → ساخت/یافتن کاربر بر پایهٔ اتصال `eitaa_links` (شناسهٔ ایتا ↔ شماره) → نشست ۳۰ روزه. اگر شناسه به حسابی وصل نباشد: `not_linked` (اولین اتصال یک‌بار با شماره/کد انجام می‌شود).
+- پیام خطای هر reason دقیق و فارسی است (`no_token | bad_format | bad_hash | stale | no_user | bad_user_id`) — محتمل‌ترین علت bad_hash: توکن `EITAA_APP_TOKEN` مال برنامه‌ای نیست که برنامک زیر آن ثبت شده.
+- فرانت: `auth.js` تابع `loginWithInitData(raw)`؛ `profile.html` با `autoEitaaLogin()` وقتی `window.Eitaa.WebApp.initData` موجود باشد خودکار وارد می‌شود (کارت «ورود خودکار با ایتا»)؛ `getid.html` شناسهٔ عددی را از `initDataUnsafe.user.id` نشان می‌دهد.
+- اسکریپت رسمی SDK: `https://developer.eitaa.com/eitaa-web-app.js` (فقط داخل محیط ایتا کار می‌کند).
+- **استقرار تابع:** استقرار گیت با خطای `function_limit` شکست می‌خورد (ریپوی متصل آریانت hello قالب را هم دارد و سقف ۳ تابع پلن free پر است: admin، auth-otp، eitaa-pulse). راه درست فعلی: استقرار مستقیم تک‌تابع با ابزار `baas_deployFunction` (بدون گیت). حذف hello از ریپوی آریانت برای برگشتن به استقرار گیت، کار پنل است.
 
 ### جدول `votes`
 `channel_id, user_id, date (YYYY-MM-DD محلی), created_at` — **قانون (۱۹ آذر ۱۴۰۵، فایل `sql/vote_once_per_channel.sql`): هر بازدیدکننده به هر کانال فقط یک رأی در کل زمان** (قبلاً روزانه یک بار بود که راه تورم روزانه بود؛ به درخواست صریح کاربر تغییر کرد). سقف ۳ رأی روزانه سر جایش است (۳ کانال مختلف در روز). قفل یکتایی `(user_id, channel_id)` در خود دیتابیس + چک `vtr_already` بدون شرط تاریخ در `cast_vote`. رأی‌های تکراری قدیمی هنگام اجرا پاک‌سازی می‌شوند (اولین رأی هر نفر به هر کانال می‌ماند) و بعدش باید `select public.sync_vote_counts();` در پنل اجرا شود. بعد از بستهٔ امنیتی نسخهٔ ۲: INSERT و خواندن ستون `user_id` از anon بسته است (ثبت فقط از `cast_vote`، خواندن فرانت فقط `channel_id, date` و پنل `channel_id, date, created_at`).

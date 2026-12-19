@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>پنل کاربری — ویترین</title>
+  <!-- کیت توسعهٔ ایتا: برای ورود خودکار داخل برنامک (initData) -->
+  <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
   <link rel="stylesheet" href="style.css">
   <style>
@@ -404,7 +406,7 @@
       $('panelBox').style.display = '';
       try {
         const r = await VitrinAuth.me();
-        $('whoPhone').textContent = r.user.phone;
+        $('whoPhone').textContent = r.user.phone || r.user.display_name || 'کاربر ایتا';
         $('whoId').textContent = faDigits(r.user.id);
         $('whoAvatar').textContent = '👤';
         renderChannels(r.channels || []);
@@ -487,6 +489,38 @@
 
     // شروع: اگر نشست هست، مستقیم پنل؛ وگرنه صفحهٔ ورود
     if (VitrinAuth.current()) showPanel();
+
+    // ── ورود خودکار داخل برنامک ایتا (initData): بدون شماره و بدون پیامک ──
+    // تجربهٔ کافه ایتا: صفحه که داخل ایتا باز شود، هویت کاربر امضاشده از خود
+    // محیط برنامک می‌آید و نشست بدون هیچ کدی ساخته می‌شود.
+    (async function autoEitaaLogin() {
+      let raw = null;
+      let u = null;
+      try {
+        raw = window.Eitaa && window.Eitaa.WebApp && window.Eitaa.WebApp.initData;
+        u = window.Eitaa && window.Eitaa.WebApp && window.Eitaa.WebApp.initDataUnsafe && window.Eitaa.WebApp.initDataUnsafe.user;
+      } catch {}
+      if (u && u.id) {
+        // شناسهٔ ایتا برای کارت «اتصال ایتا» از قبل پر می‌شود
+        try { $('eitaaChatIdInput').value = String(u.id); } catch {}
+      }
+      if (!raw || VitrinAuth.current()) return;
+      $('stepPhone').style.display = 'none';
+      const box = document.createElement('div');
+      box.className = 'card';
+      box.innerHTML = '<h2>ورود خودکار با ایتا</h2><p class="hint" id="autoLoginMsg">در حال ورود با هویت ایتا…</p>';
+      $('loginBox').insertBefore(box, $('loginBox').firstChild);
+      try {
+        await VitrinAuth.loginWithInitData(raw);
+        box.remove();
+        showToast('وارد شدی ✓');
+        showPanel();
+      } catch (e) {
+        const m = document.getElementById('autoLoginMsg');
+        if (m) m.textContent = 'ورود خودکار نشد: ' + (e.message || 'خطا');
+        $('stepPhone').style.display = '';
+      }
+    })();
   </script>
 </body>
 </html>
