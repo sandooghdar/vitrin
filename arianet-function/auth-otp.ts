@@ -28,8 +28,8 @@
 //
 // ── اکشن‌ها (همه POST) ──
 //   request  {phone} | {chat_id}        → کد ورود: اول ایتا، بعد پیامک (سقف: ۱ در دقیقه، ۵ در شبانه‌روز)؛
-//                                         با chat_id ورود بدون شماره (شماره از eitaa_links پیدا می‌شود)
-//   verify   {phone, code} | {chat_id, code} → ساخت نشست؛ برگشت {token, user}
+//                                         با chat_id ورود فقط با شناسه — بدون نیاز به اتصال قبلی (نسخهٔ ۱۳)
+//   verify   {phone, code} | {chat_id, code} → ساخت نشست + ثبت خودکار اتصال ایتا؛ برگشت {token, user}
 //   me       {token}                    → کاربر + کانال‌های او با کد مالکیت
 //   claim    {token, channel_id, verify_code} → ادعای مالکیت کانال قدیمی
 //   eitaa_bind_request {token, chat_id} → ارسال کد اتصال در ایتا
@@ -314,21 +314,29 @@ Deno.serve(async (req) => {
 
   try {
     // ─────────────── request: ارسال کد ───────────────
-    // دو حالت: {phone} ورود عادی، یا {chat_id} ورود فقط با شناسهٔ ایتا (بدون شماره) —
-    // در حالت دوم شماره از eitaa_links پیدا می‌شود و کد فقط در ایتا می‌رود.
+    // دو حالت: {phone} ورود عادی، یا {chat_id} ورود فقط با شناسهٔ ایتا (بدون شماره).
+    // از نسخهٔ ۱۳ حالت شناسه به اتصال قبلی نیاز ندارد: دریافت خودِ کد در چت،
+    // مالکیت شناسه را ثابت می‌کند. اگر شمارهٔ متصل پیدا شود (eitaa_links یا
+    // app_users.eitaa_user_id) حساب با آن یکی می‌شود؛ کلید کد (otpKey) همان
+    // شماره است و اگر نبود خودِ شناسه (ستون phone جدول otp_codes کلید OTP است:
+    // شماره یا شناسهٔ ایتا).
     if (action === "request") {
       let phone: string | null = null;
+      let otpKey: string;
       const chatIdRaw = typeof body.chat_id === "string" ? body.chat_id.trim() : "";
       if (chatIdRaw) {
         if (!/^\d{4,20}$/.test(chatIdRaw)) return fail("bad_chat_id", "آیدی عددی ایتا معتبر نیست");
         const links = await restSelect(REST, KEY, "eitaa_links", `select=phone&chat_id=eq.${chatIdRaw}&limit=1`);
-        if (!links.length) {
-          return fail("not_linked", "این شناسه به حسابی وصل نیست؛ یک‌بار با شمارهٔ موبایل وارد شو و اتصال ایتا را بساز");
+        phone = links.length ? String((links[0] as Record<string, unknown>).phone) : null;
+        if (!phone) {
+          const us = await restSelect(REST, KEY, "app_users", `select=phone&eitaa_user_id=eq.${chatIdRaw}&phone=not.is.null&limit=1`);
+          if (us.length) phone = String((us[0] as Record<string, unknown>).phone);
         }
-        phone = String((links[0] as Record<string, unknown>).phone);
+        otpKey = phone || chatIdRaw;
       } else {
         phone = normalizePhone(body.phone);
         if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست (الگو: 09xxxxxxxxx)");
+        otpKey = phone;
       }
 
       // پاک‌سازی کدها و نشست‌های منقضی (کم‌هزینه و هر بار)
@@ -338,7 +346,7 @@ Deno.serve(async (req) => {
       // سقف ارسال: ۱ در دقیقه، ۵ در شبانه‌روز
       const recent = await restSelect(
         REST, KEY, "otp_codes",
-        `select=created_at&phone=eq.${phone}&order=created_at.desc&limit=${DAILY_LIMIT}`,
+        `select=created_at&phone=eq.${otpKey}&order=created_at.desc&limit=${DAILY_LIMIT}`,
       );
       if (recent.length) {
         const last = new Date(recent[0].created_at as string).getTime();
@@ -352,10 +360,10 @@ Deno.serve(async (req) => {
 
       const code = String(Math.floor(10000 + Math.random() * 90000));
       const pepper = Deno.env.get("OTP_PEPPER") || "";
-      const codeHash = await sha256(`${phone}:${code}:${pepper}`);
+      const codeHash = await sha256(`${otpKey}:${code}:${pepper}`);
       const expiresAt = new Date(Date.now() + OTP_TTL_MIN * 60 * 1000).toISOString();
       const row = await restInsert(REST, KEY, "otp_codes", {
-        phone, code_hash: codeHash, expires_at: expiresAt,
+        phone: otpKey, code_hash: codeHash, expires_at: expiresAt,
       });
 
       // ورود با شناسهٔ ایتا: ارسال فقط در ایتا؛ اگر خطا داد متن واقعی‌اش به کاربر
@@ -371,18 +379,27 @@ Deno.serve(async (req) => {
     }
 
     // ─────────────── verify: ساخت نشست ───────────────
-    // {phone, code} یا {chat_id, code} (ورود با شناسهٔ ایتا)
+    // {phone, code} یا {chat_id, code} (ورود با شناسهٔ ایتا — از نسخهٔ ۱۳ بدون
+    // نیاز به اتصال قبلی). در حالت شناسه: اگر شمارهٔ متصل پیدا شود حساب همان
+    // شماره‌ای است، وگرنه حسابِ شناسه (حتی بدون شماره) پیدا یا ساخته می‌شود و
+    // اتصال ایتا هم خودکار ثبت می‌شود.
     if (action === "verify") {
       let phone: string | null = null;
+      let otpKey: string;
       const chatIdRaw = typeof body.chat_id === "string" ? body.chat_id.trim() : "";
       if (chatIdRaw) {
         if (!/^\d{4,20}$/.test(chatIdRaw)) return fail("bad_chat_id", "آیدی عددی ایتا معتبر نیست");
         const links = await restSelect(REST, KEY, "eitaa_links", `select=phone&chat_id=eq.${chatIdRaw}&limit=1`);
-        if (!links.length) return fail("not_linked", "این شناسه به حسابی وصل نیست");
-        phone = String((links[0] as Record<string, unknown>).phone);
+        phone = links.length ? String((links[0] as Record<string, unknown>).phone) : null;
+        if (!phone) {
+          const us = await restSelect(REST, KEY, "app_users", `select=phone&eitaa_user_id=eq.${chatIdRaw}&phone=not.is.null&limit=1`);
+          if (us.length) phone = String((us[0] as Record<string, unknown>).phone);
+        }
+        otpKey = phone || chatIdRaw;
       } else {
         phone = normalizePhone(body.phone);
         if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست");
+        otpKey = phone;
       }
       const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
       if (code.length !== 5) return fail("bad_code", "کد ۵ رقمی را کامل وارد کن");
@@ -390,10 +407,10 @@ Deno.serve(async (req) => {
       const now = new Date().toISOString();
       const rows = await restSelect(
         REST, KEY, "otp_codes",
-        `select=id,code_hash,attempts,expires_at&phone=eq.${phone}&used=eq.false` +
+        `select=id,code_hash,attempts,expires_at&phone=eq.${otpKey}&used=eq.false` +
         `&expires_at=gte.${encodeURIComponent(now)}&order=created_at.desc&limit=1`,
       );
-      if (!rows.length) return fail("no_code", "کدی برای این شماره پیدا نشد؛ دوباره درخواست بده");
+      if (!rows.length) return fail("no_code", "کدی برای این شناسه پیدا نشد؛ دوباره درخواست بده");
       const row = rows[0] as Record<string, unknown>;
 
       if ((row.attempts as number) >= MAX_ATTEMPTS) {
@@ -401,7 +418,7 @@ Deno.serve(async (req) => {
       }
 
       const pepper = Deno.env.get("OTP_PEPPER") || "";
-      const hash = await sha256(`${phone}:${code}:${pepper}`);
+      const hash = await sha256(`${otpKey}:${code}:${pepper}`);
       if (hash !== row.code_hash) {
         await restPatch(REST, KEY, "otp_codes", `id=eq.${row.id}`, { attempts: (row.attempts as number) + 1 });
         return fail("wrong_code", "کد درست نیست");
@@ -409,13 +426,34 @@ Deno.serve(async (req) => {
 
       await restPatch(REST, KEY, "otp_codes", `id=eq.${row.id}`, { used: true });
 
-      // کاربر: پیدا یا ساختن
-      let user: Record<string, unknown>;
-      const existing = await restSelect(REST, KEY, "app_users", `phone=eq.${phone}&limit=1`);
-      if (existing.length) {
-        user = existing[0] as Record<string, unknown>;
-      } else {
-        user = await restInsert(REST, KEY, "app_users", { phone });
+      // کاربر: پیدا یا ساختن — اول شماره، بعد هویت ایتا، بعد ساخت تازه
+      let user: Record<string, unknown> | null = null;
+      if (phone) {
+        const byPhone = await restSelect(REST, KEY, "app_users", `phone=eq.${phone}&limit=1`);
+        if (byPhone.length) user = byPhone[0] as Record<string, unknown>;
+      }
+      if (!user && chatIdRaw) {
+        const byEitaa = await restSelect(REST, KEY, "app_users", `eitaa_user_id=eq.${chatIdRaw}&limit=1`);
+        if (byEitaa.length) user = byEitaa[0] as Record<string, unknown>;
+      }
+      if (!user) {
+        user = await restInsert(REST, KEY, "app_users",
+          phone ? { phone } : { phone: null, eitaa_user_id: chatIdRaw });
+      }
+      // اتصال ایتا خودکار ثبت می‌شود (ورود با شناسه خودش اتصال می‌سازد)
+      if (chatIdRaw) {
+        if (phone) {
+          const linked = await restSelect(REST, KEY, "eitaa_links", `phone=eq.${phone}&limit=1`);
+          if (linked.length) {
+            await restPatch(REST, KEY, "eitaa_links", `phone=eq.${phone}`, { chat_id: chatIdRaw });
+          } else {
+            await restInsert(REST, KEY, "eitaa_links", { phone, chat_id: chatIdRaw });
+          }
+        }
+        if (!user.eitaa_user_id) {
+          await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { eitaa_user_id: chatIdRaw });
+          user.eitaa_user_id = chatIdRaw;
+        }
       }
 
       const token = randomToken();

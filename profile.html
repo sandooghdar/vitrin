@@ -97,9 +97,9 @@
     .status-pending { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
     .status-reported { background: var(--err); color: #fff; }
 
-    .claim-form { display: flex; gap: 8px; }
+    .claim-form { display: flex; gap: 8px; flex-wrap: wrap; }
     .claim-form input {
-      flex: 1; height: 44px; padding: 0 12px;
+      flex: 1 1 150px; min-width: 0; height: 44px; padding: 0 12px;
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: var(--radius); color: var(--text); font: inherit; font-size: 0.9375rem;
       direction: ltr; text-align: left;
