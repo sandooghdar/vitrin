@@ -4,10 +4,11 @@
 //
 // ── راهنمای استقرار در پنل آریانت ──
 // ۱) اجرای sql/user_auth.sql در SQL Editor (جدول‌ها و RLS).
-// ۲) Secretها (بخش Functions → Secrets):
-//      EITAA_APP_TOKEN ← توکن «برنامه» از eitaayar.ir (ارسال رایگان در ایتا)
-//      SMS_TOKEN       ← توکن API پیامک آریانت با sms:messages:write (fallback)
-//      SMS_TEMPLATE    ← نام قالب پیامک (پیش‌فرض: vitrin)
+// ۲) Secretها (بخش Functions → Secrets) — دو توکن ایتایار جدا هستند:
+//      EITAA_APP_TOKEN   ← توکن «برنامک» ایتایار → فقط اعتبارسنجی initData (ورود خودکار در برنامک)
+//      EITAA_PANEL_TOKEN ← توکن تب «API» ایتایار → ارسال کد ورود و کد اتصال در ایتا
+//      SMS_TOKEN         ← توکن API پیامک آریانت با sms:messages:write (fallback)
+//      SMS_TEMPLATE      ← نام قالب پیامک (پیش‌فرض: vitrin)
 //      REST_BASE_URL   ← از قبل برای eitaa-pulse ساخته شده:
 //        https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1
 //      OTP_PEPPER      ← اختیاری؛ رشتهٔ تصادفی برای هش قوی‌تر کدها
@@ -163,13 +164,19 @@ async function sendSms(phone: string, code: string, idempotencyKey: string): Pro
 
 // ── ارسال کد در ایتا (رایگان): ایتایار، پیام برنامه به کاربر ──
 // فقط به کاربری می‌رسد که یک‌بار «شروع» برنامه را زده و اتصالش ثبت شده باشد.
+// دو سکرت جدا (درس ۱۹ آذر):
+//   • EITAA_APP_TOKEN   = توکن «برنامک» ایتایار → فقط اعتبارسنجی initData (ورود خودکار)
+//   • EITAA_PANEL_TOKEN = توکن تب «API» ایتایار → ارسال پیام
+// نکتهٔ API ایتایار: توکن در «مسیر URL» می‌آید (‎/api/{token}/sendMessage‎،
+// همان شکلی که کتابخانهٔ eitaa در اسکریپت پخش روزانه استفاده می‌کند)؛
+// توکن در بدنه یا کلمه‌ای غیر از توکن در مسیر → خطای «token invalid».
 async function sendEitaa(chatId: string, text: string): Promise<void> {
-  const APP_TOKEN = Deno.env.get("EITAA_APP_TOKEN") || "";
-  if (!APP_TOKEN) throw new Error("EITAA_APP_TOKEN تنظیم نشده است");
-  const res = await fetch("https://eitaayar.ir/api/app/sendMessage", {
+  const PANEL_TOKEN = (Deno.env.get("EITAA_PANEL_TOKEN") || "").trim();
+  if (!PANEL_TOKEN) throw new Error("EITAA_PANEL_TOKEN تنظیم نشده است (توکن تب API ایتایار)");
+  const res = await fetch(`https://eitaayar.ir/api/${encodeURIComponent(PANEL_TOKEN)}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token: APP_TOKEN, chat_id: chatId, text }),
+    body: JSON.stringify({ chat_id: chatId, text }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok !== true) {
