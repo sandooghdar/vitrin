@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>پنل کاربری — ویترین</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .me-wrap { padding-block: 16px 24px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow-sm);
+      padding: 16px; margin-bottom: 12px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 800; }
+    .card p.hint { margin: 0 0 12px; font-size: 0.8125rem; color: var(--muted); }
+
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .field input {
+      width: 100%; height: 46px; padding: 0 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text);
+      font: inherit; font-size: 1rem; direction: ltr; text-align: left;
+    }
+    .field input:focus { outline: 2px solid var(--text); outline-offset: -1px; }
+    .field input.code { letter-spacing: 0.4em; text-align: center; font-size: 1.25rem; font-weight: 800; }
+
+    .btn {
+      width: 100%; height: 46px; border: none; border-radius: var(--radius);
+      background: var(--text); color: var(--bg, #fff);
+      font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn--ghost { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .btn--danger { background: var(--surface); border: 1px solid var(--err); color: var(--err); }
+    .btn--small { width: auto; height: 36px; padding: 0 14px; font-size: 0.8125rem; }
+
+    .resend { margin-top: 10px; font-size: 0.8125rem; color: var(--muted); text-align: center; }
+    .resend button {
+      background: none; border: none; color: var(--text);
+      font: inherit; font-size: 0.8125rem; font-weight: 700; cursor: pointer;
+      text-decoration: underline; padding: 0;
+    }
+    .resend button:disabled { color: var(--muted); text-decoration: none; cursor: not-allowed; }
+
+    .who { display: flex; align-items: center; gap: 12px; }
+    .who__avatar {
+      width: 52px; height: 52px; flex-shrink: 0; border-radius: var(--radius);
+      background: var(--surface-2); border: 1px solid var(--border);
+      display: grid; place-items: center; font-size: 1.5rem; font-weight: 800; color: var(--text);
+    }
+    .who__id { font-size: 0.75rem; color: var(--muted); }
+    .who__phone { font-size: 1rem; font-weight: 800; direction: ltr; text-align: right; }
+
+    .ch-item {
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px; margin-bottom: 10px; background: var(--surface-2);
+    }
+    .ch-item__name { font-weight: 800; font-size: 0.9375rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ch-item__meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .code-row {
+      margin-top: 10px; display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px dashed var(--border);
+      border-radius: var(--radius); padding: 8px 10px;
+    }
+    .code-row code {
+      flex: 1; font-size: 0.9375rem; font-weight: 800;
+      direction: ltr; text-align: left; letter-spacing: 0.08em;
+    }
+    .code-row .copy {
+      height: 32px; padding: 0 10px; border: 1px solid var(--border);
+      border-radius: var(--radius); background: var(--surface);
+      font: inherit; font-size: 0.75rem; font-weight: 700; color: var(--text); cursor: pointer;
+    }
+    .code-row .copy:active { transform: scale(0.97); }
+
+    .status-pill {
+      display: inline-block; padding: 1px 8px; border-radius: 999px;
+      font-size: 0.6875rem; font-weight: 700; line-height: 1.6;
+    }
+    .status-verified { background: var(--ok); color: #fff; }
+    .status-pending { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+    .status-reported { background: var(--err); color: #fff; }
+
+    .claim-form { display: flex; gap: 8px; }
+    .claim-form input {
+      flex: 1; height: 44px; padding: 0 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text); font: inherit; font-size: 0.9375rem;
+      direction: ltr; text-align: left;
+    }
+
+    .empty { text-align: center; padding: 24px 12px; color: var(--muted); font-size: 0.875rem; }
+    .toast { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <h1 class="app-title">ویترین <small>پنل کاربری</small></h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="container me-wrap">
+    <!-- مرحلهٔ ورود -->
+    <section id="loginBox">
+      <div class="card" id="stepPhone">
+        <h2>ورود با شمارهٔ موبایل</h2>
+        <p class="hint">شماره‌ات را بده؛ کد ورود ۵ رقمی با پیامک برایت ارسال می‌شود.</p>
+        <div class="field">
+          <label for="phoneInput">شمارهٔ موبایل</label>
+          <input id="phoneInput" type="tel" inputmode="tel" placeholder="09xxxxxxxxx" autocomplete="tel">
+        </div>
+        <button class="btn" id="sendCodeBtn">دریافت کد ورود</button>
+      </div>
+
+      <div class="card" id="stepCode" style="display:none;">
+        <h2>کد ورود را وارد کن</h2>
+        <p class="hint">کد ۵ رقمی به شمارهٔ <b id="phoneEcho" style="direction:ltr;unicode-bidi:embed;"></b> پیامک شد.</p>
+        <div class="field">
+          <label for="codeInput">کد ورود</label>
+          <input id="codeInput" class="code" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
+        </div>
+        <button class="btn" id="verifyBtn">ورود</button>
+        <div class="resend">
+          <span id="resendTimer">ارسال مجدد تا ۶۰ ثانیه دیگر</span>
+          <button id="resendBtn" style="display:none;">ارسال مجدد کد</button>
+        </div>
+        <div class="resend"><button id="changePhoneBtn" type="button">تغییر شماره</button></div>
+      </div>
+    </section>
+
+    <!-- پنل کاربری -->
+    <section id="panelBox" style="display:none;">
+      <div class="card">
+        <div class="who">
+          <div class="who__avatar" id="whoAvatar">👤</div>
+          <div>
+            <div class="who__phone" id="whoPhone">—</div>
+            <div class="who__id">شناسهٔ کاربری: <span id="whoId">—</span></div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn btn--danger btn--small" id="logoutBtn">خروج از حساب</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>کانال‌های من</h2>
+        <p class="hint">کد مالکیت هر کانال اینجاست؛ اگر فراموشش کردی از همین‌جا ببین و کپی کن.</p>
+        <div id="myChannels"></div>
+      </div>
+
+      <div class="card">
+        <h2>وصل‌کردن کانال قبلی به حسابم</h2>
+        <p class="hint">کانالی که قبل از ساختن حساب ثبت شده: شناسهٔ کانال و کد مالکیتش را بده تا به این حساب وصل شود.</p>
+        <div class="claim-form">
+          <input id="claimChannelId" type="number" inputmode="numeric" placeholder="شناسهٔ کانال">
+          <input id="claimCode" type="text" placeholder="VTR-xxxx">
+        </div>
+        <div style="margin-top:10px;">
+          <button class="btn btn--ghost" id="claimBtn">وصل کردن</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="ناوبری اصلی">
+    <div class="nav-inner">
+      <a class="nav-item" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>ویترین</span></a>
+      <a class="nav-item" href="needs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>نیازها</span></a>
+      <a class="nav-item nav-item--cta" href="register.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></a>
+      <a class="nav-item" href="ranking.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>رتبه‌بندی</span></a>
+      <a class="nav-item active" href="profile.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>من</span></a>
+    </div>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+    }
+    function faDigits(s) {
+      return String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    }
+
+    let pendingPhone = '';
+    let resendInterval = null;
+
+    function startResendTimer() {
+      let left = 60;
+      $('resendBtn').style.display = 'none';
+      $('resendTimer').style.display = '';
+      clearInterval(resendInterval);
+      resendInterval = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(resendInterval);
+          $('resendTimer').style.display = 'none';
+          $('resendBtn').style.display = '';
+        } else {
+          $('resendTimer').textContent = `ارسال مجدد تا ${faDigits(left)} ثانیه دیگر`;
+        }
+      }, 1000);
+    }
+
+    async function requestCode(phone) {
+      const btn = $('sendCodeBtn');
+      btn.disabled = true; btn.textContent = 'در حال ارسال...';
+      try {
+        await VitrinAuth.request(phone);
+        pendingPhone = VitrinAuth.normalizePhone(phone);
+        $('phoneEcho').textContent = pendingPhone;
+        $('stepPhone').style.display = 'none';
+        $('stepCode').style.display = '';
+        $('codeInput').focus();
+        startResendTimer();
+      } catch (e) {
+        showToast(e.message || 'ارسال کد ناموفق بود');
+      } finally {
+        btn.disabled = false; btn.textContent = 'دریافت کد ورود';
+      }
+    }
+
+    $('sendCodeBtn').addEventListener('click', () => {
+      const phone = $('phoneInput').value.trim();
+      if (!phone) { showToast('شمارهٔ موبایل را وارد کن'); return; }
+      requestCode(phone);
+    });
+
+    $('resendBtn').addEventListener('click', () => requestCode(pendingPhone));
+    $('changePhoneBtn').addEventListener('click', () => {
+      clearInterval(resendInterval);
+      $('stepCode').style.display = 'none';
+      $('stepPhone').style.display = '';
+      $('phoneInput').focus();
+    });
+
+    async function verifyCode() {
+      const code = $('codeInput').value.trim();
+      if (code.length !== 5) { showToast('کد ۵ رقمی را کامل وارد کن'); return; }
+      const btn = $('verifyBtn');
+      btn.disabled = true; btn.textContent = 'در حال بررسی...';
+      try {
+        await VitrinAuth.verify(pendingPhone, code);
+        showToast('خوش آمدی!');
+        clearInterval(resendInterval);
+        showPanel();
+      } catch (e) {
+        showToast(e.message || 'کد درست نیست');
+      } finally {
+        btn.disabled = false; btn.textContent = 'ورود';
+      }
+    }
+    $('verifyBtn').addEventListener('click', verifyCode);
+    $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyCode(); });
+
+    function statusLabel(s) {
+      if (s === 'verified') return '<span class="status-pill status-verified">تأییدشده</span>';
+      if (s === 'reported') return '<span class="status-pill status-reported">گزارش‌شده</span>';
+      return '<span class="status-pill status-pending">در انتظار بررسی</span>';
+    }
+
+    function copyText(text, btn) {
+      const done = () => { btn.textContent = 'کپی شد ✓'; setTimeout(() => { btn.textContent = 'کپی'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallback());
+      } else fallback();
+      function fallback() {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch {}
+        ta.remove();
+      }
+    }
+
+    function renderChannels(channels) {
+      const box = $('myChannels');
+      if (!channels.length) {
+        box.innerHTML = '<div class="empty">هنوز کانالی به این حساب وصل نشده. با «ثبت کانال» یکی اضافه کن یا کانال قبلی‌ات را با کد مالکیت وصل کن.</div>';
+        return;
+      }
+      box.innerHTML = channels.map((c) => `
+        <div class="ch-item">
+          <div class="ch-item__name">${c.name} ${statusLabel(c.status)}</div>
+          <div class="ch-item__meta">شناسه: ${faDigits(c.id)} · ${faDigits(c.member_count || 0)} عضو · ${faDigits(c.votes || 0)} رأی</div>
+          <div class="code-row">
+            <code>${c.verify_code || '—'}</code>
+            <button class="copy" data-code="${c.verify_code || ''}">کپی</button>
+          </div>
+        </div>
+      `).join('');
+      box.querySelectorAll('.copy').forEach((btn) => {
+        btn.addEventListener('click', () => copyText(btn.dataset.code, btn));
+      });
+    }
+
+    async function showPanel() {
+      $('loginBox').style.display = 'none';
+      $('panelBox').style.display = '';
+      try {
+        const r = await VitrinAuth.me();
+        $('whoPhone').textContent = r.user.phone;
+        $('whoId').textContent = faDigits(r.user.id);
+        $('whoAvatar').textContent = '👤';
+        renderChannels(r.channels || []);
+      } catch (e) {
+        showToast(e.message || 'دریافت اطلاعات ناموفق بود');
+      }
+    }
+
+    $('logoutBtn').addEventListener('click', () => {
+      VitrinAuth.logout();
+      location.reload();
+    });
+
+    $('claimBtn').addEventListener('click', async () => {
+      const id = $('claimChannelId').value.trim();
+      const code = $('claimCode').value.trim();
+      if (!id || !code) { showToast('شناسهٔ کانال و کد مالکیت را وارد کن'); return; }
+      const btn = $('claimBtn');
+      btn.disabled = true;
+      try {
+        await VitrinAuth.claim(Number(id), code);
+        showToast('کانال به حساب تو وصل شد ✓');
+        $('claimChannelId').value = ''; $('claimCode').value = '';
+        showPanel();
+      } catch (e) {
+        showToast(e.message || 'وصل کردن ناموفق بود');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // شروع: اگر نشست هست، مستقیم پنل؛ وگرنه صفحهٔ ورود
+    if (VitrinAuth.current()) showPanel();
+  </script>
+</body>
+</html>

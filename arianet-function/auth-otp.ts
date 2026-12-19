@@ -1,0 +1,311 @@
+// ============================================================
+//  تابع احراز هویت ویترینم (auth-otp) — برای اجرای داخل آریانت (منطقهٔ iran-1)
+//  ورود با شماره تلفن: کد ۵ رقمی با وب‌سرویس پیامک آریانت ارسال می‌شود.
+//
+// ── راهنمای استقرار در پنل آریانت ──
+// ۱) اجرای sql/user_auth.sql در SQL Editor (جدول‌ها و RLS).
+// ۲) سرویس پیامک: در پنل مسیر «سرویس پیام کوتاه» فعال است (خطوط ۳۰۰۰۴۸۸۲ و
+//    ۳۰۰۰۷۴۳۶۰ فعال‌اند). یک «قالب» ثبت کنید، مثلاً:
+//      نام قالب: vitrin
+//      متن ثابت: «کد ورود ویترینم: {code}»
+//    (تأیید قالب معمولاً چند دقیقه طول می‌کشد.)
+// ۳) یک توکن API با دسترسی sms:messages:write بسازید.
+// ۴) Secretها (بخش Functions → Secrets):
+//      SMS_TOKEN    ← توکن API پیامک (اختیاری OTP_PEPPER هم برای هش قوی‌تر)
+//      SMS_TEMPLATE ← نام قالب (پیش‌فرض: vitrin)
+//      REST_BASE_URL ← از قبل برای eitaa-pulse ساخته شده:
+//        https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1
+// ۵) در تنظیمات Functions، «در دسترس گذاشتن Service Key» روشن بماند.
+// ۶) Function جدید با نام auth-otp بسازید و کل این فایل را Deploy کنید.
+// ۷) تست: POST با اکشن request باید کد را پیامک کند؛ verify نشست بسازد.
+//
+// ── اکشن‌ها (همه POST) ──
+//   request  {phone}                    → ارسال کد (سقف: ۱ در دقیقه، ۵ در شبانه‌روز)
+//   verify   {phone, code}              → ساخت نشست؛ برگشت {token, user}
+//   me       {token}                    → کاربر + کانال‌های او با کد مالکیت
+//   claim    {token, channel_id, verify_code} → ادعای مالکیت کانال قدیمی
+//
+// ── سهمیه ──
+// هر فراخوانی = ۱ invocation از ۵۰۰ تای ماهانه. ورود هر کاربر ۲ فراخوانی
+// مصرف می‌کند (request + verify)؛ me و claim هم هرکدام یکی. بودجه کافی است
+// ولی me را در profile.html فقط با رفرش دستی صدا بزنید، نه در هر تایمر.
+//
+// ── مسیر ایتا (فاز ۲) ──
+// ارسال کد در ایتا فقط برای کسی ممکن است که به بات ویترین پیام داده باشد
+// (API ایتا به شماره تلفن پیام خصوصی نمی‌دهد و دریافت پیام بات وب‌هوک می‌خواهد).
+// ساختار تابع طوری است که بعداً در اکشن request قبل از SMS چک شود.
+// ============================================================
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const SMS_API = "https://api.ariaservice.net/sms/v1/verify/lookup";
+const OTP_TTL_MIN = 10;          // اعتبار کد
+const SESSION_DAYS = 30;         // اعتبار نشست
+const RESEND_COOLDOWN_SEC = 60;  // فاصلهٔ حداقل دو ارسال
+const DAILY_LIMIT = 5;           // سقف ارسال روزانه برای هر شماره
+const MAX_ATTEMPTS = 5;          // سقف حدس کد
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...CORS },
+  });
+}
+
+function fail(code: string, message: string, status = 400): Response {
+  return json({ ok: false, code, error: message }, status);
+}
+
+function normalizePhone(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  // ارقام فارسی/عربی → لاتین، +98/۰۰۹۸/98 → 0
+  const fa = "۰۱۲۳۴۵۶۷۸۹", ar = "٠١٢٣٤٥٦٧٨٩";
+  let s = [...raw.trim()].map((ch) => {
+    const i = fa.indexOf(ch), j = ar.indexOf(ch);
+    return i >= 0 ? String(i) : j >= 0 ? String(j) : ch;
+  }).join("").replace(/[\s-]/g, "");
+  if (s.startsWith("+98")) s = "0" + s.slice(3);
+  else if (s.startsWith("0098")) s = "0" + s.slice(4);
+  else if (s.startsWith("98") && s.length === 12) s = "0" + s.slice(2);
+  return /^09\d{9}$/.test(s) ? s : null;
+}
+
+async function sha256(text: string): Promise<string> {
+  const data = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ── کمک‌کارهای PostgREST با Service Key ──
+function restHeaders(KEY: string): Record<string, string> {
+  return {
+    apikey: KEY,
+    Authorization: `Bearer ${KEY}`,
+    "Content-Type": "application/json",
+    Prefer: "return=representation",
+  };
+}
+
+async function restSelect(REST: string, KEY: string, table: string, query: string): Promise<unknown[]> {
+  const res = await fetch(`${REST}/${table}?${query}`, { headers: restHeaders(KEY) });
+  if (!res.ok) throw new Error(`rest select ${table}: ${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+async function restInsert(REST: string, KEY: string, table: string, row: unknown): Promise<Record<string, unknown>> {
+  const res = await fetch(`${REST}/${table}`, {
+    method: "POST",
+    headers: restHeaders(KEY),
+    body: JSON.stringify(row),
+  });
+  if (!res.ok) throw new Error(`rest insert ${table}: ${res.status} ${await res.text()}`);
+  const arr = await res.json();
+  return Array.isArray(arr) ? arr[0] : arr;
+}
+
+async function restPatch(REST: string, KEY: string, table: string, query: string, patch: unknown): Promise<void> {
+  const res = await fetch(`${REST}/${table}?${query}`, {
+    method: "PATCH",
+    headers: { ...restHeaders(KEY), Prefer: "return=minimal" },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw new Error(`rest patch ${table}: ${res.status} ${await res.text()}`);
+}
+
+async function restDelete(REST: string, KEY: string, table: string, query: string): Promise<void> {
+  const res = await fetch(`${REST}/${table}?${query}`, {
+    method: "DELETE",
+    headers: { ...restHeaders(KEY), Prefer: "return=minimal" },
+  });
+  if (!res.ok) throw new Error(`rest delete ${table}: ${res.status} ${await res.text()}`);
+}
+
+// ── ارسال کد با وب‌سرویس پیامک آریانت ──
+async function sendSms(phone: string, code: string, idempotencyKey: string): Promise<void> {
+  const SMS_TOKEN = Deno.env.get("SMS_TOKEN") || "";
+  const TEMPLATE = Deno.env.get("SMS_TEMPLATE") || "vitrin";
+  if (!SMS_TOKEN) throw new Error("SMS_TOKEN تنظیم نشده است");
+  const res = await fetch(SMS_API, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${SMS_TOKEN}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify({ receptor: phone, template: TEMPLATE, tokens: { code } }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`ارسال پیامک ناموفق: ${res.status} ${text.slice(0, 200)}`);
+  }
+}
+
+// ── نشست معتبر؟ ──
+async function sessionUser(REST: string, KEY: string, token: unknown): Promise<Record<string, unknown> | null> {
+  if (typeof token !== "string" || token.length < 32) return null;
+  const now = new Date().toISOString();
+  const rows = await restSelect(
+    REST, KEY, "sessions",
+    `select=expires_at,user_id&token=eq.${token}&expires_at=gte.${encodeURIComponent(now)}&limit=1`,
+  );
+  if (!rows.length) return null;
+  const users = await restSelect(REST, KEY, "app_users", `id=eq.${(rows[0] as Record<string, unknown>).user_id}&limit=1`);
+  return users.length ? users[0] as Record<string, unknown> : null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return fail("bad_method", "فقط POST", 405);
+
+  const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
+  const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
+  if (!REST || !KEY) return fail("no_config", "REST_BASE_URL یا Service Key تنظیم نشده است", 500);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return fail("bad_json", "بدنهٔ JSON نامعتبر است");
+  }
+  const action = body.action;
+
+  try {
+    // ─────────────── request: ارسال کد ───────────────
+    if (action === "request") {
+      const phone = normalizePhone(body.phone);
+      if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست (الگو: 09xxxxxxxxx)");
+
+      // پاک‌سازی کدها و نشست‌های منقضی (کم‌هزینه و هر بار)
+      const now = new Date().toISOString();
+      restDelete(REST, KEY, "otp_codes", `expires_at=lt.${encodeURIComponent(now)}`).catch(() => {});
+
+      // سقف ارسال: ۱ در دقیقه، ۵ در شبانه‌روز
+      const recent = await restSelect(
+        REST, KEY, "otp_codes",
+        `select=created_at&phone=eq.${phone}&order=created_at.desc&limit=${DAILY_LIMIT}`,
+      );
+      if (recent.length) {
+        const last = new Date(recent[0].created_at as string).getTime();
+        if (Date.now() - last < RESEND_COOLDOWN_SEC * 1000) {
+          return fail("resend_cooldown", "کد تازه فرستاده شده؛ یک دقیقه صبر کن", 429);
+        }
+        if (recent.length >= DAILY_LIMIT) {
+          return fail("daily_limit", "سقف ارسال روزانهٔ کد پر شده است", 429);
+        }
+      }
+
+      const code = String(Math.floor(10000 + Math.random() * 90000));
+      const pepper = Deno.env.get("OTP_PEPPER") || "";
+      const codeHash = await sha256(`${phone}:${code}:${pepper}`);
+      const expiresAt = new Date(Date.now() + OTP_TTL_MIN * 60 * 1000).toISOString();
+      const row = await restInsert(REST, KEY, "otp_codes", {
+        phone, code_hash: codeHash, expires_at: expiresAt,
+      });
+
+      await sendSms(phone, code, `vtr-otp-${row.id}`);
+      return json({ ok: true, expires_in: OTP_TTL_MIN * 60 });
+    }
+
+    // ─────────────── verify: ساخت نشست ───────────────
+    if (action === "verify") {
+      const phone = normalizePhone(body.phone);
+      const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
+      if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست");
+      if (code.length !== 5) return fail("bad_code", "کد ۵ رقمی را کامل وارد کن");
+
+      const now = new Date().toISOString();
+      const rows = await restSelect(
+        REST, KEY, "otp_codes",
+        `select=id,code_hash,attempts,expires_at&phone=eq.${phone}&used=eq.false` +
+        `&expires_at=gte.${encodeURIComponent(now)}&order=created_at.desc&limit=1`,
+      );
+      if (!rows.length) return fail("no_code", "کدی برای این شماره پیدا نشد؛ دوباره درخواست بده");
+      const row = rows[0] as Record<string, unknown>;
+
+      if ((row.attempts as number) >= MAX_ATTEMPTS) {
+        return fail("too_many", "تلاش‌های زیادی انجام شده؛ کد تازه بگیر");
+      }
+
+      const pepper = Deno.env.get("OTP_PEPPER") || "";
+      const hash = await sha256(`${phone}:${code}:${pepper}`);
+      if (hash !== row.code_hash) {
+        await restPatch(REST, KEY, "otp_codes", `id=eq.${row.id}`, { attempts: (row.attempts as number) + 1 });
+        return fail("wrong_code", "کد درست نیست");
+      }
+
+      await restPatch(REST, KEY, "otp_codes", `id=eq.${row.id}`, { used: true });
+
+      // کاربر: پیدا یا ساختن
+      let user: Record<string, unknown>;
+      const existing = await restSelect(REST, KEY, "app_users", `phone=eq.${phone}&limit=1`);
+      if (existing.length) {
+        user = existing[0] as Record<string, unknown>;
+      } else {
+        user = await restInsert(REST, KEY, "app_users", { phone });
+      }
+
+      const token = randomToken();
+      const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      await restInsert(REST, KEY, "sessions", { token, user_id: user.id, expires_at: expiresAt });
+
+      return json({
+        ok: true,
+        token,
+        user: { id: user.id, phone: user.phone, display_name: user.display_name },
+      });
+    }
+
+    // ─────────────── me: پروفایل + کانال‌های من ───────────────
+    if (action === "me") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+
+      const channels = await restSelect(
+        REST, KEY, "channels",
+        `select=id,name,link,category,status,verify_code,member_count,votes,owner_user_id` +
+        `&owner_user_id=eq.${user.id}&order=id.desc`,
+      );
+      return json({ ok: true, user: { id: user.id, phone: user.phone, display_name: user.display_name }, channels });
+    }
+
+    // ─────────────── claim: ادعای مالکیت کانال ───────────────
+    if (action === "claim") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+      const channelId = Number(body.channel_id);
+      const verifyCode = typeof body.verify_code === "string" ? body.verify_code.trim().toUpperCase() : "";
+      if (!channelId || !verifyCode) return fail("bad_claim", "شناسهٔ کانال و کد مالکیت لازم است");
+
+      const rows = await restSelect(
+        REST, KEY, "channels",
+        `select=id,name,verify_code,owner_user_id&id=eq.${channelId}&limit=1`,
+      );
+      if (!rows.length) return fail("no_channel", "کانالی با این شناسه پیدا نشد");
+      const ch = rows[0] as Record<string, unknown>;
+      if (ch.owner_user_id && ch.owner_user_id !== user.id) {
+        return fail("already_owned", "این کانال به حساب دیگری وصل است");
+      }
+      if (String(ch.verify_code || "").trim().toUpperCase() !== verifyCode) {
+        return fail("wrong_code", "کد مالکیت با کانال نمی‌خواند");
+      }
+
+      await restPatch(REST, KEY, "channels", `id=eq.${channelId}`, { owner_user_id: user.id });
+      return json({ ok: true });
+    }
+
+    return fail("bad_action", "اکشن ناشناخته است");
+  } catch (e) {
+    console.error("auth-otp خطا:", e);
+    return fail("server_error", e instanceof Error ? e.message.slice(0, 220) : "خطای ناشناخته", 500);
+  }
+});
