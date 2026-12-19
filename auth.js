@@ -87,5 +87,23 @@
 
   function current() { return load(); }
 
-  window.VitrinAuth = { request, verify, me, claim, logout, current, normalizePhone };
+  // اتصال ایتا: کد اتصال به گفتگوی ایتای کاربر می‌رود و با تأییدش،
+  // کدهای ورود بعدی اول در ایتا (رایگان) و بعد پیامک می‌روند.
+  async function eitaaStatus() {
+    const s = load();
+    if (!s) return { linked: false };
+    return call('eitaa_status', { token: s.token });
+  }
+  async function eitaaBindRequest(chatId) {
+    const s = load();
+    if (!s) { const e = new Error('اول وارد شو'); e.code = 'bad_session'; throw e; }
+    return call('eitaa_bind_request', { token: s.token, chat_id: String(chatId).trim() });
+  }
+  async function eitaaBindVerify(code) {
+    const s = load();
+    if (!s) { const e = new Error('اول وارد شو'); e.code = 'bad_session'; throw e; }
+    return call('eitaa_bind_verify', { token: s.token, code: String(code || '').replace(/\D/g, '') });
+  }
+
+  window.VitrinAuth = { request, verify, me, claim, logout, current, normalizePhone, eitaaStatus, eitaaBindRequest, eitaaBindVerify };
 })();

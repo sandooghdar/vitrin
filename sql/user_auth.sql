@@ -50,9 +50,31 @@ alter table public.channels
   add column if not exists owner_user_id bigint references public.app_users(id) on delete set null;
 create index if not exists channels_owner_idx on public.channels (owner_user_id);
 
--- ۵) بستن جدول‌های جدید برای مرورگر (RLS بدون هیچ policy = دسترسی کامل بسته)
-alter table public.app_users enable row level security;
-alter table public.otp_codes enable row level security;
-alter table public.sessions  enable row level security;
+-- ۵) اتصال ایتا: شماره تلفن → آیدی عددی ایتا (chat_id)
+--    وقتی این اتصال وجود دارد، کد ورود اول در ایتا ارسال می‌شود (رایگان)
+--    و فقط اگر ایتا نشد، پیامک.
+create table if not exists public.eitaa_links (
+  phone      text        not null unique,
+  chat_id    text        not null,
+  created_at timestamptz not null default now()
+);
+
+-- ۶) درخواست‌های اتصال ایتا (کد تأیید که به chat_id در ایتا می‌رود)
+create table if not exists public.eitaa_binds (
+  id         bigint generated always as identity primary key,
+  phone      text        not null,
+  chat_id    text        not null,
+  code_hash  text        not null,
+  expires_at timestamptz not null,
+  used       boolean     not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- ۷) بستن جدول‌های جدید برای مرورگر (RLS بدون هیچ policy = دسترسی کامل بسته)
+alter table public.app_users   enable row level security;
+alter table public.otp_codes   enable row level security;
+alter table public.sessions    enable row level security;
+alter table public.eitaa_links enable row level security;
+alter table public.eitaa_binds enable row level security;
 
 -- پایان. گام بعدی: استقرار تابع auth-otp در پنل (راهنما سرِ فایل arianet-function/auth-otp.ts)

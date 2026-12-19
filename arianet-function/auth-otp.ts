@@ -4,26 +4,33 @@
 //
 // ── راهنمای استقرار در پنل آریانت ──
 // ۱) اجرای sql/user_auth.sql در SQL Editor (جدول‌ها و RLS).
-// ۲) سرویس پیامک: در پنل مسیر «سرویس پیام کوتاه» فعال است (خطوط ۳۰۰۰۴۸۸۲ و
-//    ۳۰۰۰۷۴۳۶۰ فعال‌اند). یک «قالب» ثبت کنید، مثلاً:
-//      نام قالب: vitrin
-//      متن ثابت: «کد ورود ویترینم: {code}»
-//    (تأیید قالب معمولاً چند دقیقه طول می‌کشد.)
-// ۳) یک توکن API با دسترسی sms:messages:write بسازید.
-// ۴) Secretها (بخش Functions → Secrets):
-//      SMS_TOKEN    ← توکن API پیامک (اختیاری OTP_PEPPER هم برای هش قوی‌تر)
-//      SMS_TEMPLATE ← نام قالب (پیش‌فرض: vitrin)
-//      REST_BASE_URL ← از قبل برای eitaa-pulse ساخته شده:
+// ۲) Secretها (بخش Functions → Secrets):
+//      EITAA_APP_TOKEN ← توکن «برنامه» از eitaayar.ir (ارسال رایگان در ایتا)
+//      SMS_TOKEN       ← توکن API پیامک آریانت با sms:messages:write (fallback)
+//      SMS_TEMPLATE    ← نام قالب پیامک (پیش‌فرض: vitrin)
+//      REST_BASE_URL   ← از قبل برای eitaa-pulse ساخته شده:
 //        https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1
-// ۵) در تنظیمات Functions، «در دسترس گذاشتن Service Key» روشن بماند.
-// ۶) Function جدید با نام auth-otp بسازید و کل این فایل را Deploy کنید.
-// ۷) تست: POST با اکشن request باید کد را پیامک کند؛ verify نشست بسازد.
+//      OTP_PEPPER      ← اختیاری؛ رشتهٔ تصادفی برای هش قوی‌تر کدها
+// ۳) در تنظیمات Functions، «در دسترس گذاشتن Service Key» روشن بماند.
+// ۴) Function جدید با نام auth-otp بسازید و کل این فایل را Deploy کنید.
+// ۵) تست: POST با اکشن request باید کد را (اول ایتا، بعد پیامک) بفرستد.
+//
+// ── اولویت ارسال کد (خواستهٔ کاربر): اول ایتا، بعد پیامک ──
+// اگر شماره در جدول eitaa_links به آیدی ایتا وصل باشد، کد با ایتایار
+// (api/app/sendMessage) در ایتا ارسال می‌شود که رایگان است؛ هر پیام برنامه
+// به کاربر از اعتبار روزانهٔ برنامه کم می‌شود. فقط اگر ایتا نبود یا خطا داد،
+// پیامک آریانت فرستاده می‌شود. اتصال ایتا: کاربر واردشده در پنل، آیدی عددی
+// ایتایش را می‌دهد، کد اتصال در ایتا برایش می‌آید و با تأییدش اتصال ثبت می‌شود.
+// (API ایتا به شماره تلفن پیام خصوصی نمی‌دهد؛ اتصال یک‌بار لازم است.)
 //
 // ── اکشن‌ها (همه POST) ──
-//   request  {phone}                    → ارسال کد (سقف: ۱ در دقیقه، ۵ در شبانه‌روز)
+//   request  {phone}                    → کد ورود: اول ایتا، بعد پیامک (سقف: ۱ در دقیقه، ۵ در شبانه‌روز)
 //   verify   {phone, code}              → ساخت نشست؛ برگشت {token, user}
 //   me       {token}                    → کاربر + کانال‌های او با کد مالکیت
 //   claim    {token, channel_id, verify_code} → ادعای مالکیت کانال قدیمی
+//   eitaa_bind_request {token, chat_id} → ارسال کد اتصال در ایتا
+//   eitaa_bind_verify  {token, code}    → ثبت اتصال ایتا (شماره → chat_id)
+//   eitaa_status {token}                → آیا ایتای کاربر وصل است؟
 //
 // ── سهمیه ──
 // هر فراخوانی = ۱ invocation از ۵۰۰ تای ماهانه. ورود هر کاربر ۲ فراخوانی
@@ -150,6 +157,39 @@ async function sendSms(phone: string, code: string, idempotencyKey: string): Pro
   }
 }
 
+// ── ارسال کد در ایتا (رایگان): ایتایار، پیام برنامه به کاربر ──
+// فقط به کاربری می‌رسد که یک‌بار «شروع» برنامه را زده و اتصالش ثبت شده باشد.
+async function sendEitaa(chatId: string, text: string): Promise<void> {
+  const APP_TOKEN = Deno.env.get("EITAA_APP_TOKEN") || "";
+  if (!APP_TOKEN) throw new Error("EITAA_APP_TOKEN تنظیم نشده است");
+  const res = await fetch("https://eitaayar.ir/api/app/sendMessage", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: APP_TOKEN, chat_id: chatId, text }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok !== true) {
+    throw new Error(`ارسال در ایتا ناموفق: ${res.status} ${JSON.stringify(data).slice(0, 200)}`);
+  }
+}
+
+// اول ایتا، بعد پیامک: اگر شماره به ایتا وصل بود کد در ایتا می‌رود (رایگان)؛
+// وگرنه یا خطای ایتا، پیامک فرستاده می‌شود. برگشت: کدام مسیر رفت.
+async function sendCodeEverywhere(REST: string, KEY: string, phone: string, code: string, idempotencyKey: string): Promise<string> {
+  try {
+    const links = await restSelect(REST, KEY, "eitaa_links", `select=chat_id&phone=eq.${phone}&limit=1`);
+    if (links.length) {
+      const chatId = String((links[0] as Record<string, unknown>).chat_id);
+      await sendEitaa(chatId, `کد ورود ویترینم: ${code}\nاین کد تا ۱۰ دقیقه اعتبار دارد.`);
+      return "eitaa";
+    }
+  } catch (e) {
+    console.error("ارسال ایتا ناموفق، fallback به پیامک:", e);
+  }
+  await sendSms(phone, code, idempotencyKey);
+  return "sms";
+}
+
 // ── نشست معتبر؟ ──
 async function sessionUser(REST: string, KEY: string, token: unknown): Promise<Record<string, unknown> | null> {
   if (typeof token !== "string" || token.length < 32) return null;
@@ -212,8 +252,8 @@ Deno.serve(async (req) => {
         phone, code_hash: codeHash, expires_at: expiresAt,
       });
 
-      await sendSms(phone, code, `vtr-otp-${row.id}`);
-      return json({ ok: true, expires_in: OTP_TTL_MIN * 60 });
+      const channel = await sendCodeEverywhere(REST, KEY, phone, code, `vtr-otp-${row.id}`);
+      return json({ ok: true, channel, expires_in: OTP_TTL_MIN * 60 });
     }
 
     // ─────────────── verify: ساخت نشست ───────────────
@@ -301,6 +341,66 @@ Deno.serve(async (req) => {
 
       await restPatch(REST, KEY, "channels", `id=eq.${channelId}`, { owner_user_id: user.id });
       return json({ ok: true });
+    }
+
+    // ─────────────── eitaa_bind_request: ارسال کد اتصال در ایتا ───────────────
+    // کاربر واردشده آیدی عددی ایتایش (chat_id) را می‌دهد؛ کد تأیید به همان گفتگو
+    // در ایتا می‌رود تا ثابت شود گفتگو واقعاً مال اوست.
+    if (action === "eitaa_bind_request") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+      const chatId = String(body.chat_id || "").trim();
+      if (!/^\d{4,20}$/.test(chatId)) return fail("bad_chat_id", "آیدی عددی ایتا معتبر نیست");
+
+      const phone = String(user.phone);
+      const code = String(Math.floor(10000 + Math.random() * 90000));
+      const pepper = Deno.env.get("OTP_PEPPER") || "";
+      const codeHash = await sha256(`${phone}:${chatId}:${code}:${pepper}`);
+      const expiresAt = new Date(Date.now() + OTP_TTL_MIN * 60 * 1000).toISOString();
+      await restInsert(REST, KEY, "eitaa_binds", { phone, chat_id: chatId, code_hash: codeHash, expires_at: expiresAt });
+
+      await sendEitaa(chatId, `کد اتصال ایتا به ویترینم: ${code}\nاین کد را در پنل کاربری وارد کن.`);
+      return json({ ok: true, expires_in: OTP_TTL_MIN * 60 });
+    }
+
+    // ─────────────── eitaa_bind_verify: ثبت اتصال ایتا ───────────────
+    if (action === "eitaa_bind_verify") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+      const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
+      if (code.length !== 5) return fail("bad_code", "کد ۵ رقمی را کامل وارد کن");
+
+      const phone = String(user.phone);
+      const now = new Date().toISOString();
+      const rows = await restSelect(
+        REST, KEY, "eitaa_binds",
+        `select=id,chat_id,code_hash&phone=eq.${phone}&used=eq.false` +
+        `&expires_at=gte.${encodeURIComponent(now)}&order=created_at.desc&limit=1`,
+      );
+      if (!rows.length) return fail("no_bind", "درخواست اتصالی پیدا نشد؛ دوباره کد بگیر");
+      const row = rows[0] as Record<string, unknown>;
+
+      const pepper = Deno.env.get("OTP_PEPPER") || "";
+      const hash = await sha256(`${phone}:${row.chat_id}:${code}:${pepper}`);
+      if (hash !== row.code_hash) return fail("wrong_code", "کد درست نیست");
+
+      await restPatch(REST, KEY, "eitaa_binds", `id=eq.${row.id}`, { used: true });
+      // اتصال قبلی همان شماره (در صورت وجود) به‌روز می‌شود
+      const existing = await restSelect(REST, KEY, "eitaa_links", `phone=eq.${phone}&limit=1`);
+      if (existing.length) {
+        await restPatch(REST, KEY, "eitaa_links", `phone=eq.${phone}`, { chat_id: row.chat_id });
+      } else {
+        await restInsert(REST, KEY, "eitaa_links", { phone, chat_id: row.chat_id });
+      }
+      return json({ ok: true, chat_id: row.chat_id });
+    }
+
+    // ─────────────── eitaa_status: اتصال ایتای کاربر ───────────────
+    if (action === "eitaa_status") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+      const links = await restSelect(REST, KEY, "eitaa_links", `select=chat_id&phone=eq.${String(user.phone)}&limit=1`);
+      return json({ ok: true, linked: links.length > 0, chat_id: links.length ? (links[0] as Record<string, unknown>).chat_id : null });
     }
 
     return fail("bad_action", "اکشن ناشناخته است");

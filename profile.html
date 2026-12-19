@@ -113,7 +113,7 @@
     <section id="loginBox">
       <div class="card" id="stepPhone">
         <h2>ورود با شمارهٔ موبایل</h2>
-        <p class="hint">شماره‌ات را بده؛ کد ورود ۵ رقمی با پیامک برایت ارسال می‌شود.</p>
+        <p class="hint">شماره‌ات را بده؛ کد ورود ۵ رقمی اول در ایتا (اگر وصل کرده باشی) و بعد با پیامک برایت ارسال می‌شود.</p>
         <div class="field">
           <label for="phoneInput">شمارهٔ موبایل</label>
           <input id="phoneInput" type="tel" inputmode="tel" placeholder="09xxxxxxxxx" autocomplete="tel">
@@ -167,6 +167,31 @@
         </div>
         <div style="margin-top:10px;">
           <button class="btn btn--ghost" id="claimBtn">وصل کردن</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>اتصال ایتا</h2>
+        <p class="hint" id="eitaaHint">وقتی ایتایت وصل شود، کد ورود اول در ایتا برایت می‌آید (رایگان) و فقط اگر ایتا نشد پیامک فرستاده می‌شود.</p>
+        <div id="eitaaLinked" style="display:none;">
+          <p class="hint" style="color:var(--ok);">✓ ایتای تو وصل است — کد ورود اول در ایتا می‌آید.</p>
+          <button class="btn btn--ghost btn--small" id="eitaaUnlinkNote" type="button" disabled>اتصال: <span id="eitaaChatId"></span></button>
+        </div>
+        <div id="eitaaForm">
+          <p class="hint">آیدی عددی ایتا (chat_id) را از پنل ایتایار بردار: در ایتا برنامهٔ ویترین را باز کن و «شروع» را بزن؛ آیدی عددی‌ات در پنل ایتایار دیده می‌شود. کد اتصال در ایتا برایت می‌آید و با واردکردنش اتصال ثبت می‌شود.</p>
+          <div class="claim-form">
+            <input id="eitaaChatIdInput" type="text" inputmode="numeric" placeholder="آیدی عددی ایتا (chat_id)">
+          </div>
+          <div style="margin-top:10px;">
+            <button class="btn btn--ghost" id="eitaaBindBtn">ارسال کد اتصال در ایتا</button>
+          </div>
+          <div class="field" id="eitaaCodeField" style="display:none; margin-top:10px;">
+            <label for="eitaaCodeInput">کد اتصال رسیده در ایتا</label>
+            <input id="eitaaCodeInput" class="code" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
+          </div>
+          <div style="margin-top:10px;">
+            <button class="btn" id="eitaaVerifyBtn" style="display:none;">تأیید اتصال ایتا</button>
+          </div>
         </div>
       </div>
     </section>
@@ -320,6 +345,7 @@
         $('whoId').textContent = faDigits(r.user.id);
         $('whoAvatar').textContent = '👤';
         renderChannels(r.channels || []);
+        refreshEitaa();
       } catch (e) {
         showToast(e.message || 'دریافت اطلاعات ناموفق بود');
       }
@@ -343,6 +369,54 @@
         showPanel();
       } catch (e) {
         showToast(e.message || 'وصل کردن ناموفق بود');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ── اتصال ایتا ──
+    async function refreshEitaa() {
+      try {
+        const st = await VitrinAuth.eitaaStatus();
+        if (st.linked) {
+          $('eitaaLinked').style.display = '';
+          $('eitaaForm').style.display = 'none';
+          $('eitaaChatId').textContent = st.chat_id;
+        } else {
+          $('eitaaLinked').style.display = 'none';
+          $('eitaaForm').style.display = '';
+        }
+      } catch {}
+    }
+
+    $('eitaaBindBtn').addEventListener('click', async () => {
+      const chatId = $('eitaaChatIdInput').value.trim();
+      if (!chatId) { showToast('آیدی عددی ایتا را وارد کن'); return; }
+      const btn = $('eitaaBindBtn');
+      btn.disabled = true; btn.textContent = 'در حال ارسال...';
+      try {
+        await VitrinAuth.eitaaBindRequest(chatId);
+        $('eitaaCodeField').style.display = '';
+        $('eitaaVerifyBtn').style.display = '';
+        showToast('کد اتصال در ایتا برایت فرستاده شد');
+      } catch (e) {
+        showToast(e.message || 'ارسال کد اتصال ناموفق بود');
+      } finally {
+        btn.disabled = false; btn.textContent = 'ارسال کد اتصال در ایتا';
+      }
+    });
+
+    $('eitaaVerifyBtn').addEventListener('click', async () => {
+      const code = $('eitaaCodeInput').value.trim();
+      if (code.length !== 5) { showToast('کد ۵ رقمی را کامل وارد کن'); return; }
+      const btn = $('eitaaVerifyBtn');
+      btn.disabled = true;
+      try {
+        await VitrinAuth.eitaaBindVerify(code);
+        showToast('ایتای تو وصل شد ✓ از این به بعد کد ورود اول در ایتا می‌آید');
+        refreshEitaa();
+      } catch (e) {
+        showToast(e.message || 'تأیید اتصال ناموفق بود');
       } finally {
         btn.disabled = false;
       }
