@@ -35,6 +35,12 @@
 //   eitaa_bind_request {token, chat_id} → ارسال کد اتصال در ایتا
 //   eitaa_bind_verify  {token, code}    → ثبت اتصال ایتا (شماره → chat_id)
 //   eitaa_status {token}                → آیا ایتای کاربر وصل است؟
+//   channel_register {token, name, category, description, link, avatar_char}
+//                                       → ثبت کانال فقط با نشست معتبر (نسخهٔ ۱۴)؛
+//                                         کد مالکیت سمت سرور ساخته می‌شود و کانال
+//                                         بلافاصله به حساب کاربر وصل می‌شود
+//   update_phone {token, phone}         → ثبت/ویرایش شماره در پنل (فقط اگر شماره
+//                                         آزاد باشد؛ راستی‌آزمایی با فعال‌شدن پیامک)
 //   eitaa_initdata_login {init_data}    → ورود داخل برنامک ایتا با initData
 //                                         (راستی‌آزمایی HMAC-SHA256 با توکن برنامه؛
 //                                         بدون شماره، بدون پیامک — تجربهٔ کافه ایتا)
@@ -60,7 +66,10 @@ const SMS_API = "https://api.ariaservice.net/sms/v1/verify/lookup";
 const OTP_TTL_MIN = 10;          // اعتبار کد
 const SESSION_DAYS = 30;         // اعتبار نشست
 const RESEND_COOLDOWN_SEC = 60;  // فاصلهٔ حداقل دو ارسال
-const DAILY_LIMIT = 5;           // سقف ارسال روزانه برای هر شماره
+// سقف روزانه برای هر «کلید کاربر» جداگانه است (شمارهٔ حساب، و اگر کاربر شماره
+// نداشت شناسهٔ ایتای خودش): هیچ دو کاربری سهمیهٔ مشترک ندارند و تمام‌شدن
+// سهمیهٔ یک نفر سهمیهٔ دیگری را نمی‌بندد.
+const DAILY_LIMIT = 5;           // سقف ارسال روزانه برای هر کاربر
 const MAX_ATTEMPTS = 5;          // سقف حدس کد
 
 function json(body: unknown, status = 200): Response {
@@ -631,6 +640,60 @@ Deno.serve(async (req) => {
       const linked = links.length > 0 || user.eitaa_user_id != null;
       const chatId = links.length ? (links[0] as Record<string, unknown>).chat_id : (user.eitaa_user_id ?? null);
       return json({ ok: true, linked, chat_id: chatId });
+    }
+
+    // ─────────────── channel_register: ثبت کانال فقط برای واردشده‌ها ───────────────
+    // از نسخهٔ ۱۴ تنها مسیر ثبت کانال همین‌جاست (سیاست insert عمومی جدول حذف
+    // شد): نشست معتبر لازم است، کد مالکیت سمت سرور ساخته می‌شود و کانال
+    // بلافاصله به حساب کاربر (owner_user_id) وصل می‌شود.
+    if (action === "channel_register") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "برای ثبت کانال اول وارد حساب کاربری شو", 401);
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      const category = typeof body.category === "string" ? body.category.trim() : "";
+      const link = typeof body.link === "string" ? body.link.trim() : "";
+      const description = typeof body.description === "string" ? body.description.trim() : "";
+      const avatarChar = typeof body.avatar_char === "string" ? body.avatar_char.trim().slice(0, 2) : "";
+      if (name.length < 2 || name.length > 40) return fail("bad_name", "نام کانال باید ۲ تا ۴۰ حرف باشد");
+      if (!category) return fail("bad_category", "دسته را انتخاب کن");
+      if (!/^https:\/\/.+/.test(link)) return fail("bad_link", "لینک کانال باید با https:// شروع شود");
+      if (description.length < 20 || description.length > 200) return fail("bad_description", "توضیح باید ۲۰ تا ۲۰۰ حرف باشد");
+      // جلوگیری از ثبت تکراری همان لینک
+      const dupe = await restSelect(REST, KEY, "channels", `select=id&link=eq.${encodeURIComponent(link)}&limit=1`);
+      if (dupe.length) return fail("duplicate", "این لینک قبلاً ثبت شده است");
+      // کد مالکیت یکتا — ساخت سمت سرور (جایگزین ساخت مرورگری)
+      let verifyCode = "";
+      for (let i = 0; i < 5; i++) {
+        const cand = "VTR-" + String(Math.floor(1000 + Math.random() * 9000));
+        const taken = await restSelect(REST, KEY, "channels", `select=id&verify_code=eq.${cand}&limit=1`);
+        if (!taken.length) { verifyCode = cand; break; }
+      }
+      if (!verifyCode) return fail("code_fail", "ساخت کد مالکیت ناموفق بود؛ دوباره تلاش کن", 500);
+      const row = await restInsert(REST, KEY, "channels", {
+        name, category, description, link,
+        avatar_char: avatarChar || name.slice(0, 1),
+        status: "pending", votes: 0, verify_code: verifyCode,
+        owner_user_id: user.id,
+      });
+      return json({ ok: true, channel: row });
+    }
+
+    // ─────────────── update_phone: ثبت/ویرایش شماره در پنل ───────────────
+    // برای کاربرانی که بدون شماره وارد شده‌اند (برنامک/شناسه). تا وقتی سرویس
+    // پیامک فعال نیست شماره بدون راستی‌آزمایی ثبت می‌شود؛ فقط وقتی اجازه داده
+    // می‌شود که هیچ حساب دیگری با آن شماره نباشد. با فعال‌شدن پیامک،
+    // راستی‌آزمایی با کد به همین اکشن اضافه خواهد شد.
+    if (action === "update_phone") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+      const phone = normalizePhone(body.phone);
+      if (!phone) return fail("bad_phone", "شمارهٔ موبایل معتبر نیست (الگو: 09xxxxxxxxx)");
+      const taken = await restSelect(REST, KEY, "app_users", `select=id&phone=eq.${phone}&limit=1`);
+      if (taken.length && String((taken[0] as Record<string, unknown>).id) !== String(user.id)) {
+        return fail("phone_taken", "این شماره به حساب دیگری وصل است");
+      }
+      await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { phone });
+      return json({ ok: true, phone });
     }
 
     return fail("bad_action", "اکشن ناشناخته است");

@@ -58,14 +58,74 @@
     }
     .resend button:disabled { color: var(--muted); text-decoration: none; cursor: not-allowed; }
 
+    /* ── تب‌های پنل: هر تب رنگ خودش را دارد ── */
+    .ptabs {
+      display: flex; gap: 6px; margin-bottom: 14px;
+      position: sticky; top: 0; z-index: 6;
+      background: var(--bg, #fff); padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .ptab {
+      flex: 1; height: 48px; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--surface); color: var(--muted);
+      font: inherit; font-size: 0.6875rem; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .ptab svg { width: 17px; height: 17px; }
+    .ptab.active { color: #fff; border-color: transparent; }
+    .ptab.active[data-accent="blue"]   { background: #2563EB; }
+    .ptab.active[data-accent="green"]  { background: #059669; }
+    .ptab.active[data-accent="orange"] { background: #EA580C; }
+    .ptab.active[data-accent="purple"] { background: #7C3AED; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── حساب من: ردیف‌های اطلاعات ── */
     .who { display: flex; align-items: center; gap: 12px; }
     .who__avatar {
       width: 52px; height: 52px; flex-shrink: 0; border-radius: var(--radius);
-      background: var(--surface-2); border: 1px solid var(--border);
-      display: grid; place-items: center; font-size: 1.5rem; font-weight: 800; color: var(--text);
+      background: rgba(37, 99, 235, 0.12); border: 1px solid rgba(37, 99, 235, 0.25);
+      display: grid; place-items: center; font-size: 1.375rem; font-weight: 800; color: #2563EB;
     }
     .who__id { font-size: 0.75rem; color: var(--muted); }
-    .who__phone { font-size: 1rem; font-weight: 800; direction: ltr; text-align: right; }
+    .who__name { font-size: 1rem; font-weight: 800; }
+
+    .acc-rows { margin-top: 14px; border-top: 1px solid var(--border); }
+    .acc-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .acc-row__ico {
+      width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px;
+      display: grid; place-items: center;
+    }
+    .acc-row__ico svg { width: 16px; height: 16px; }
+    .acc-row__ico--blue   { background: rgba(37, 99, 235, 0.12);  color: #2563EB; }
+    .acc-row__ico--green  { background: rgba(5, 150, 105, 0.12);  color: #059669; }
+    .acc-row__ico--orange { background: rgba(234, 88, 12, 0.12);  color: #EA580C; }
+    .acc-row__body { flex: 1; min-width: 0; }
+    .acc-row__label { font-size: 0.6875rem; color: var(--muted); }
+    .acc-row__value {
+      font-size: 0.875rem; font-weight: 700; margin-top: 1px;
+      direction: ltr; text-align: right; overflow-wrap: anywhere;
+    }
+    .acc-row__value--empty { color: var(--muted); font-weight: 400; }
+    .mini-btn {
+      height: 32px; padding: 0 12px; border: 1px solid var(--border);
+      border-radius: var(--radius); background: var(--surface);
+      font: inherit; font-size: 0.75rem; font-weight: 700; color: var(--text); cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mini-btn:active { transform: scale(0.97); }
+    .phone-edit { display: flex; gap: 8px; margin-top: 10px; }
+    .phone-edit input {
+      flex: 1; min-width: 0; height: 42px; padding: 0 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text);
+      font: inherit; font-size: 0.9375rem; direction: ltr; text-align: left;
+    }
+    .phone-edit input:focus { outline: 2px solid #2563EB; outline-offset: -1px; }
 
     .ch-item {
       border: 1px solid var(--border); border-radius: var(--radius);
@@ -103,6 +163,45 @@
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: var(--radius); color: var(--text); font: inherit; font-size: 0.9375rem;
       direction: ltr; text-align: left;
+    }
+
+    /* ── راهنمای تصویری: ۴ گام با آیکون فلت مینیمال ── */
+    .guide { padding: 4px 0; }
+    .guide-step { display: flex; gap: 12px; position: relative; padding-bottom: 18px; }
+    .guide-step:last-child { padding-bottom: 4px; }
+    .guide-step::before {
+      content: ''; position: absolute; right: 19px; top: 44px; bottom: 2px;
+      width: 2px; background: var(--border); border-radius: 2px;
+    }
+    .guide-step:last-child::before { display: none; }
+    .guide-ico {
+      width: 40px; height: 40px; flex-shrink: 0; border-radius: 13px;
+      display: grid; place-items: center; color: #fff; position: relative; z-index: 1;
+    }
+    .guide-ico svg { width: 19px; height: 19px; }
+    .guide-ico--blue   { background: #2563EB; }
+    .guide-ico--green  { background: #059669; }
+    .guide-ico--orange { background: #EA580C; }
+    .guide-ico--purple { background: #7C3AED; }
+    .guide-body { flex: 1; min-width: 0; padding-top: 2px; }
+    .guide-body h4 { margin: 0 0 3px; font-size: 0.875rem; font-weight: 800; }
+    .guide-body h4 small {
+      font-size: 0.6875rem; font-weight: 700; margin-inline-start: 6px;
+      color: var(--muted);
+    }
+    .guide-body p { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.9; }
+    .guide-body a { color: var(--text); font-weight: 700; text-decoration: underline; }
+    .guide-cta {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+      height: 36px; padding: 0 14px; border-radius: var(--radius);
+      background: var(--text); color: var(--bg, #fff);
+      font-size: 0.78rem; font-weight: 700; text-decoration: none;
+    }
+    .guide-cta svg { width: 15px; height: 15px; }
+    .guide-note {
+      margin-top: 12px; padding: 10px 12px; border-radius: var(--radius);
+      background: rgba(124, 58, 237, 0.07); border: 1px solid rgba(124, 58, 237, 0.18);
+      font-size: 0.75rem; color: var(--text-2, var(--text)); line-height: 1.9;
     }
 
     .empty { text-align: center; padding: 24px 12px; color: var(--muted); font-size: 0.875rem; }
@@ -158,63 +257,137 @@
         </div>
         <div class="resend"><button id="changePhoneBtn" type="button">تغییر شماره</button></div>
       </div>
+
+      <!-- راهنمای تصویری مختصر، کنار صفحهٔ ورود -->
+      <div class="card" id="loginGuide"></div>
     </section>
 
     <!-- پنل کاربری -->
     <section id="panelBox" style="display:none;">
-      <div class="card">
-        <div class="who">
-          <div class="who__avatar" id="whoAvatar">👤</div>
-          <div>
-            <div class="who__phone" id="whoPhone">—</div>
-            <div class="who__id">شناسهٔ کاربری: <span id="whoId">—</span></div>
+      <nav class="ptabs" id="ptabs" aria-label="بخش‌های پنل">
+        <button class="ptab active" data-panel="account" data-accent="blue" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          حساب
+        </button>
+        <button class="ptab" data-panel="channels" data-accent="green" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+          کانال‌ها
+        </button>
+        <button class="ptab" data-panel="eitaa" data-accent="orange" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+          ایتا
+        </button>
+        <button class="ptab" data-panel="guide" data-accent="purple" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          راهنما
+        </button>
+      </nav>
+
+      <!-- ── تب حساب ── -->
+      <div class="panel active" id="panel-account">
+        <div class="card">
+          <div class="who">
+            <div class="who__avatar" id="whoAvatar">👤</div>
+            <div>
+              <div class="who__name" id="whoName">—</div>
+              <div class="who__id">شناسهٔ کاربری: <span id="whoId">—</span></div>
+            </div>
+          </div>
+          <div class="acc-rows">
+            <div class="acc-row">
+              <div class="acc-row__ico acc-row__ico--blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              </div>
+              <div class="acc-row__body">
+                <div class="acc-row__label">شمارهٔ موبایل</div>
+                <div class="acc-row__value" id="accPhone">—</div>
+              </div>
+              <button class="mini-btn" id="phoneEditBtn" type="button">افزودن</button>
+            </div>
+            <div class="acc-row">
+              <div class="acc-row__ico acc-row__ico--green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+              </div>
+              <div class="acc-row__body">
+                <div class="acc-row__label">شناسهٔ عددی ایتا</div>
+                <div class="acc-row__value" id="accEitaaId">—</div>
+              </div>
+              <button class="mini-btn" id="accEitaaCopy" type="button" style="display:none;">کپی</button>
+            </div>
+          </div>
+          <div class="phone-edit" id="phoneEditBox" style="display:none;">
+            <input id="phoneNewInput" type="tel" inputmode="tel" placeholder="09xxxxxxxxx">
+            <button class="mini-btn" id="phoneSaveBtn" type="button">ذخیره</button>
+          </div>
+          <p class="hint" id="phoneHint" style="display:none; margin-top:8px;">شمارهٔ موبایل برای ورود با پیامک به کار می‌رود؛ تا فعال‌شدن پیامک، شمارهٔ درست را ثبت کن.</p>
+          <div style="margin-top:14px;">
+            <button class="btn btn--danger btn--small" id="logoutBtn">خروج از حساب</button>
           </div>
         </div>
-        <div style="margin-top:12px;">
-          <button class="btn btn--danger btn--small" id="logoutBtn">خروج از حساب</button>
-        </div>
       </div>
 
-      <div class="card">
-        <h2>کانال‌های من</h2>
-        <p class="hint">کد مالکیت هر کانال اینجاست؛ اگر فراموشش کردی از همین‌جا ببین و کپی کن.</p>
-        <div id="myChannels"></div>
-      </div>
+      <!-- ── تب کانال‌ها ── -->
+      <div class="panel" id="panel-channels">
+        <div class="card">
+          <h2>کانال‌های من</h2>
+          <p class="hint">کد مالکیت هر کانال اینجاست؛ اگر فراموشش کردی از همین‌جا ببین و کپی کن.</p>
+          <div id="myChannels"></div>
+          <div style="margin-top:12px;">
+            <a class="guide-cta" href="register.html" style="width:100%; justify-content:center;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+              ثبت کانال جدید
+            </a>
+          </div>
+        </div>
 
-      <div class="card">
-        <h2>وصل‌کردن کانال قبلی به حسابم</h2>
-        <p class="hint">کانالی که قبل از ساختن حساب ثبت شده: شناسهٔ کانال و کد مالکیتش را بده تا به این حساب وصل شود.</p>
-        <div class="claim-form">
-          <input id="claimChannelId" type="number" inputmode="numeric" placeholder="شناسهٔ کانال">
-          <input id="claimCode" type="text" placeholder="VTR-xxxx">
-        </div>
-        <div style="margin-top:10px;">
-          <button class="btn btn--ghost" id="claimBtn">وصل کردن</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>اتصال ایتا</h2>
-        <p class="hint" id="eitaaHint">وقتی ایتایت وصل شود، کد ورود اول در ایتا برایت می‌آید (رایگان) و فقط اگر ایتا نشد پیامک فرستاده می‌شود.</p>
-        <div id="eitaaLinked" style="display:none;">
-          <p class="hint" style="color:var(--ok);">✓ ایتای تو وصل است — کد ورود اول در ایتا می‌آید.</p>
-          <button class="btn btn--ghost btn--small" id="eitaaUnlinkNote" type="button" disabled>اتصال: <span id="eitaaChatId"></span></button>
-        </div>
-        <div id="eitaaForm">
-          <p class="hint">راه آسان: برنامک «شناسهٔ من» ویترین را داخل ایتا باز کن — شناسهٔ عددی‌ات را خودش نشان می‌دهد و اتصال را با چند کلیک می‌سازد. راه دستی: در ایتا لینک برنامهٔ ویترین را باز کن و «شروع» را بزن؛ بعد در eitaayar.ir/admin از منوی «برنامه» (نه کانال‌ها) آیدی عددی‌ات را بردار و اینجا وارد کن تا کد اتصال در ایتا برایت بیاید.</p>
+        <div class="card">
+          <h2>وصل‌کردن کانال قبلی به حسابم</h2>
+          <p class="hint">کانالی که قبل از ساختن حساب ثبت شده: شناسهٔ کانال و کد مالکیتش را بده تا به این حساب وصل شود.</p>
           <div class="claim-form">
-            <input id="eitaaChatIdInput" type="text" inputmode="numeric" placeholder="آیدی عددی ایتا (chat_id)">
+            <input id="claimChannelId" type="number" inputmode="numeric" placeholder="شناسهٔ کانال">
+            <input id="claimCode" type="text" placeholder="VTR-xxxx">
           </div>
           <div style="margin-top:10px;">
-            <button class="btn btn--ghost" id="eitaaBindBtn">ارسال کد اتصال در ایتا</button>
+            <button class="btn btn--ghost" id="claimBtn">وصل کردن</button>
           </div>
-          <div class="field" id="eitaaCodeField" style="display:none; margin-top:10px;">
-            <label for="eitaaCodeInput">کد اتصال رسیده در ایتا</label>
-            <input id="eitaaCodeInput" class="code" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
+        </div>
+      </div>
+
+      <!-- ── تب ایتا ── -->
+      <div class="panel" id="panel-eitaa">
+        <div class="card">
+          <h2>اتصال ایتا</h2>
+          <p class="hint" id="eitaaHint">وقتی ایتایت وصل شود، کد ورود اول در ایتا برایت می‌آید (رایگان) و فقط اگر ایتا نشد پیامک فرستاده می‌شود.</p>
+          <div id="eitaaLinked" style="display:none;">
+            <p class="hint" style="color:var(--ok);">✓ ایتای تو وصل است — کد ورود اول در ایتا می‌آید.</p>
+            <button class="btn btn--ghost btn--small" id="eitaaUnlinkNote" type="button" disabled>اتصال: <span id="eitaaChatId"></span></button>
           </div>
-          <div style="margin-top:10px;">
-            <button class="btn" id="eitaaVerifyBtn" style="display:none;">تأیید اتصال ایتا</button>
+          <div id="eitaaForm">
+            <p class="hint">راه آسان: برنامک «شناسهٔ من» ویترین را داخل ایتا باز کن — شناسهٔ عددی‌ات را خودش نشان می‌دهد و اتصال را با چند کلیک می‌سازد. راه دستی: در ایتا لینک برنامهٔ ویترین را باز کن و «شروع» را بزن؛ بعد در eitaayar.ir/admin از منوی «برنامه» (نه کانال‌ها) آیدی عددی‌ات را بردار و اینجا وارد کن تا کد اتصال در ایتا برایت بیاید.</p>
+            <div class="claim-form">
+              <input id="eitaaChatIdInput" type="text" inputmode="numeric" placeholder="آیدی عددی ایتا (chat_id)">
+            </div>
+            <div style="margin-top:10px;">
+              <button class="btn btn--ghost" id="eitaaBindBtn">ارسال کد اتصال در ایتا</button>
+            </div>
+            <div class="field" id="eitaaCodeField" style="display:none; margin-top:10px;">
+              <label for="eitaaCodeInput">کد اتصال رسیده در ایتا</label>
+              <input id="eitaaCodeInput" class="code" type="text" inputmode="numeric" maxlength="5" placeholder="-----">
+            </div>
+            <div style="margin-top:10px;">
+              <button class="btn" id="eitaaVerifyBtn" style="display:none;">تأیید اتصال ایتا</button>
+            </div>
           </div>
+        </div>
+      </div>
+
+      <!-- ── تب راهنما ── -->
+      <div class="panel" id="panel-guide">
+        <div class="card">
+          <h2>راهنمای ورود با شناسهٔ ایتا</h2>
+          <p class="hint">چهار گام تا ورود بدون پیامک؛ کد ورود مستقیم در ایتا برایت می‌آید.</p>
+          <div class="guide" id="guideFull"></div>
+          <div class="guide-note">سهمیهٔ کد ورود برای هر کاربر جداگانه است: روزانه ۵ کد، با فاصلهٔ حداقل ۱ دقیقه بین دو ارسال.</div>
         </div>
       </div>
     </section>
@@ -247,6 +420,61 @@
     function faDigits(s) {
       return String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
     }
+
+    // ── راهنمای تصویری (۴ گام، آیکون فلت مینیمال) ──
+    // گام ۱: لینک کانال ویترینم در ایتا؛ از آن‌جا برنامهٔ ویترینم را شروع کن.
+    const GUIDE_STEPS = [
+      {
+        color: 'blue',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
+        title: 'برنامهٔ ویترینم را باز کن',
+        html: 'در ایتا <a href="https://eitaa.com/vitrinam" target="_blank" rel="noopener">کانال ویترینم</a> را باز کن و از آن‌جا برنامهٔ ویترینم را شروع کن.',
+      },
+      {
+        color: 'green',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="m9 11 2 2 4-4"/></svg>',
+        title: 'اجازهٔ ارسال پیام بده',
+        html: 'اگر ایتا پرسید، در چت «برنامه‌من» تیک «به برنامه اجازه داده شود تا برای من پیام ارسال کند» را بزن.',
+      },
+      {
+        color: 'orange',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
+        title: 'شناسهٔ عددی‌ات را بردار',
+        html: 'برنامک «شناسهٔ من» ویترین را داخل ایتا باز کن؛ شناسهٔ عددی‌ات را خودش نشان می‌دهد — کپی کن.',
+      },
+      {
+        color: 'purple',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>',
+        title: 'وارد شو',
+        html: 'در همین صفحه تب «با شناسهٔ ایتا»: شناسه را بده، کد ۵ رقمی در ایتا می‌آید، وارد شو.',
+      },
+    ];
+    function renderGuide() {
+      return '<div class="guide">' + GUIDE_STEPS.map((s, i) => `
+        <div class="guide-step">
+          <div class="guide-ico guide-ico--${s.color}">${s.icon}</div>
+          <div class="guide-body">
+            <h4>${s.title}<small>گام ${faDigits(i + 1)}</small></h4>
+            <p>${s.html}</p>
+          </div>
+        </div>
+      `).join('') + '</div>';
+    }
+    $('loginGuide').innerHTML = '<h2>راهنمای ورود با شناسهٔ ایتا</h2><p class="hint">بدون پیامک؛ کد ورود مستقیم در ایتا می‌آید.</p>' + renderGuide();
+    $('guideFull').innerHTML = renderGuide();
+
+    // ── تب‌های پنل ──
+    document.querySelectorAll('.ptab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.ptab').forEach((t) => t.classList.toggle('active', t === tab));
+        document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + tab.dataset.panel));
+      });
+    });
+    function openTab(name) {
+      const tab = document.querySelector('.ptab[data-panel="' + name + '"]');
+      if (tab) tab.click();
+    }
+    if (location.hash === '#guide') openTab('guide');
 
     let pendingPhone = '';
     let pendingChatId = '';
@@ -383,7 +611,7 @@
     function renderChannels(channels) {
       const box = $('myChannels');
       if (!channels.length) {
-        box.innerHTML = '<div class="empty">هنوز کانالی به این حساب وصل نشده. با «ثبت کانال» یکی اضافه کن یا کانال قبلی‌ات را با کد مالکیت وصل کن.</div>';
+        box.innerHTML = '<div class="empty">هنوز کانالی به این حساب وصل نشده. با «ثبت کانال جدید» یکی اضافه کن یا کانال قبلی‌ات را با کد مالکیت وصل کن.</div>';
         return;
       }
       box.innerHTML = channels.map((c) => `
@@ -401,14 +629,71 @@
       });
     }
 
+    // ── تب حساب: شمارهٔ موبایل ──
+    function renderPhone(phone) {
+      const v = $('accPhone');
+      if (phone) {
+        v.textContent = phone;
+        v.classList.remove('acc-row__value--empty');
+        $('phoneEditBtn').textContent = 'ویرایش';
+      } else {
+        v.textContent = 'ثبت نشده';
+        v.classList.add('acc-row__value--empty');
+        $('phoneEditBtn').textContent = 'افزودن';
+      }
+    }
+    $('phoneEditBtn').addEventListener('click', () => {
+      const box = $('phoneEditBox');
+      const open = box.style.display === 'none';
+      box.style.display = open ? 'flex' : 'none';
+      $('phoneHint').style.display = open ? '' : 'none';
+      if (open) {
+        $('phoneNewInput').value = $('accPhone').textContent !== 'ثبت نشده' ? $('accPhone').textContent : '';
+        $('phoneNewInput').focus();
+      }
+    });
+    $('phoneSaveBtn').addEventListener('click', async () => {
+      const phone = $('phoneNewInput').value.trim();
+      if (!phone) { showToast('شمارهٔ موبایل را وارد کن'); return; }
+      const btn = $('phoneSaveBtn');
+      btn.disabled = true;
+      try {
+        const r = await VitrinAuth.updatePhone(phone);
+        renderPhone(r.phone);
+        $('phoneEditBox').style.display = 'none';
+        $('phoneHint').style.display = 'none';
+        showToast('شمارهٔ موبایل ثبت شد ✓');
+      } catch (e) {
+        showToast(e.message || 'ثبت شماره ناموفق بود');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ── تب حساب: شناسهٔ ایتا ──
+    function renderEitaaId(chatId) {
+      const v = $('accEitaaId');
+      if (chatId) {
+        v.textContent = String(chatId);
+        v.classList.remove('acc-row__value--empty');
+        $('accEitaaCopy').style.display = '';
+      } else {
+        v.textContent = 'وصل نشده';
+        v.classList.add('acc-row__value--empty');
+        $('accEitaaCopy').style.display = 'none';
+      }
+    }
+    $('accEitaaCopy').addEventListener('click', () => copyText($('accEitaaId').textContent, $('accEitaaCopy')));
+
     async function showPanel() {
       $('loginBox').style.display = 'none';
       $('panelBox').style.display = '';
       try {
         const r = await VitrinAuth.me();
-        $('whoPhone').textContent = r.user.phone || r.user.display_name || 'کاربر ایتا';
+        $('whoName').textContent = r.user.display_name || r.user.phone || 'کاربر ایتا';
         $('whoId').textContent = faDigits(r.user.id);
-        $('whoAvatar').textContent = '👤';
+        $('whoAvatar').textContent = (r.user.display_name || r.user.phone || 'ک').slice(0, 1);
+        renderPhone(r.user.phone);
         renderChannels(r.channels || []);
         refreshEitaa();
       } catch (e) {
@@ -443,6 +728,7 @@
     async function refreshEitaa() {
       try {
         const st = await VitrinAuth.eitaaStatus();
+        renderEitaaId(st.linked ? st.chat_id : null);
         if (st.linked) {
           $('eitaaLinked').style.display = '';
           $('eitaaForm').style.display = 'none';

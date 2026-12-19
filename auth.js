@@ -128,5 +128,26 @@
     return call('eitaa_bind_verify', { token: s.token, code: String(code || '').replace(/\D/g, '') });
   }
 
-  window.VitrinAuth = { request, requestByChat, verify, verifyByChat, loginWithInitData, me, claim, logout, current, normalizePhone, eitaaStatus, eitaaBindRequest, eitaaBindVerify };
+  // ثبت/ویرایش شمارهٔ موبایل در پنل (برای کاربرانی که بدون شماره وارد شده‌اند).
+  // تا فعال‌شدن پیامک، شماره بدون راستی‌آزمایی ثبت می‌شود؛ فقط اگر آزاد باشد.
+  async function updatePhone(phone) {
+    const s = load();
+    if (!s) { const e = new Error('اول وارد حساب کاربری شو'); e.code = 'bad_session'; throw e; }
+    const p = normalizePhone(phone);
+    if (!p) { const e = new Error('شمارهٔ موبایل معتبر نیست (الگو: 09xxxxxxxxx)'); e.code = 'bad_phone'; throw e; }
+    const r = await call('update_phone', { token: s.token, phone: p });
+    s.user.phone = r.phone;
+    save(s);
+    return r;
+  }
+
+  // ثبت کانال: از نسخهٔ ۱۴ فقط از طریق تابع با نشست معتبر (مسیر عمومی حذف شد).
+  // کد مالکیت سمت سرور ساخته می‌شود و کانال بلافاصله به حساب وصل می‌شود.
+  async function registerChannel(payload) {
+    const s = load();
+    if (!s) { const e = new Error('برای ثبت کانال اول وارد حساب کاربری شو'); e.code = 'bad_session'; throw e; }
+    return call('channel_register', { token: s.token, ...payload });
+  }
+
+  window.VitrinAuth = { request, requestByChat, verify, verifyByChat, loginWithInitData, me, claim, logout, current, normalizePhone, eitaaStatus, eitaaBindRequest, eitaaBindVerify, updatePhone, registerChannel };
 })();

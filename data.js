@@ -252,34 +252,22 @@
     },
 
     async registerChannel(channel) {
-      await this.load();
-      const payload = {
+      // از نسخهٔ ۱۴ ثبت کانال فقط با حساب کاربری و از طریق تابع auth-otp است
+      // (سیاست insert عمومی جدول حذف شده)؛ کد مالکیت سمت سرور ساخته می‌شود
+      // و کانال بلافاصله به حساب کاربر وصل می‌شود. مسیر محلی/ناشناس حذف شد.
+      if (!window.VitrinAuth || !VitrinAuth.current()) {
+        const e = new Error('برای ثبت کانال اول وارد حساب کاربری شو');
+        e.code = 'bad_session';
+        throw e;
+      }
+      const r = await VitrinAuth.registerChannel({
         name: channel.name,
         category: channel.category,
         description: channel.description || channel.desc || '',
         link: channel.link,
         avatar_char: channel.avatar_char || channel.avatarChar || channel.name.slice(0, 1),
-        status: 'pending',
-        votes: 0,
-        verify_code: this.generateVerifyCode(),
-      };
-
-      let newCh = null;
-      try {
-        const res = await api('channels', {
-          method: 'POST',
-          headers: { Prefer: 'return=representation' },
-          body: JSON.stringify(payload),
-        });
-        newCh = Array.isArray(res) ? res[0] : res;
-      } catch (e) {
-        console.warn('ثبت آنلاین کانال ناموفق بود:', e);
-      }
-
-      if (!newCh) {
-        newCh = { id: Date.now(), ...payload, created_at: new Date().toISOString() };
-      }
-
+      });
+      const newCh = r.channel;
       this.data.channels.push(newCh);
       saveCache(this.data);
 
