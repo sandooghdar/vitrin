@@ -84,7 +84,7 @@
       </div>
 
       <button type="submit" class="submit-btn" id="submitBtn">ثبت نیاز</button>
-      <p class="quota-note">سهمیهٔ روزانه: ۳ نیاز در ۲۴ ساعت</p>
+      <p class="quota-note" id="quotaNote">سهمیهٔ روزانه: ۳ نیاز در ۲۴ ساعت</p>
     </form>
   </main>
 
@@ -129,6 +129,32 @@
     const titleCount = document.getElementById('titleCount');
     const descCount = document.getElementById('descCount');
     const toastEl = document.getElementById('toast');
+    const cfg = window.APP_CONFIG;
+
+    // شمار نیازهای ۲۴ ساعت گذشته: واردشده بر پایهٔ حساب (creator_user_id)،
+    // ناشناس بر پایهٔ شناسهٔ مرورگر — هر دو از REST مستقیم (رایگان).
+    async function countUsed24h() {
+      const sess = (window.VitrinAuth && window.VitrinAuth.current) ? window.VitrinAuth.current() : null;
+      if (sess && sess.token && sess.user && sess.user.id) {
+        const since = encodeURIComponent(new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+        const res = await fetch(`${cfg.API_URL}/needs?select=id&creator_user_id=eq.${sess.user.id}&created_at=gte.${since}`, {
+          headers: { apikey: cfg.ANON_KEY, Authorization: 'Bearer ' + cfg.ANON_KEY },
+        });
+        if (!res.ok) throw new Error('quota count failed');
+        return (await res.json()).length;
+      }
+      return NeedsStore.countNeeds24h();
+    }
+
+    // نمایش سهمیهٔ باقی‌مانده زیر دکمه (به‌جای متن ثابت)
+    (async () => {
+      try {
+        const used = await countUsed24h();
+        const el = document.getElementById('quotaNote');
+        if (used >= 3) el.textContent = 'سهمیهٔ امروزت پر شد؛ فردا دوباره';
+        else el.textContent = `امروز ${toFa(used)} نیاز ثبت کرده‌ای؛ تا ۳ مجازی`;
+      } catch { /* متن ثابت می‌ماند */ }
+    })();
 
     Object.entries(window.APP_CONFIG.CATEGORIES).forEach(([k, v]) => {
       const opt = document.createElement('option');
@@ -178,7 +204,7 @@
       submitBtn.textContent = 'در حال بررسی سهمیه...';
 
       try {
-        const usedToday = await NeedsStore.countNeeds24h();
+        const usedToday = await countUsed24h();
         if (usedToday >= 3) {
           showToast('سهمیهٔ امروزت پر شد. فردا برگرد!');
           submitBtn.disabled = false;
@@ -191,7 +217,7 @@
         const sess = (window.VitrinAuth && window.VitrinAuth.current) ? window.VitrinAuth.current() : null;
         if (sess && sess.token) {
           // کاربر واردشده: ثبت از طریق تابع تا سازندهٔ نیاز شناسایی شود و اعلان «پاسخ گرفت» برسد
-          const res = await fetch(cfg.FN_AUTH, {
+          const res = await fetch(cfg.AUTH_FUNCTION_URL, {
             method: 'POST',
             headers: { 'apikey': cfg.ANON_KEY, 'Authorization': 'Bearer ' + cfg.ANON_KEY, 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'need_create', token: sess.token, ...data, visitor: NeedsStore.visitor }),
@@ -216,7 +242,8 @@
         }
       } catch (exc) {
         console.error(exc);
-        showToast('خطا در ثبت نیاز. دوباره تلاش کن.');
+        // پیام واقعی سرور نمایش داده شود تا تشخیص ممکن باشد (درس قبلی پروژه)
+        showToast('خطا در ثبت نیاز: ' + String((exc && exc.message) || exc).slice(0, 140));
         submitBtn.disabled = false;
         submitBtn.textContent = 'ثبت نیاز';
       }
