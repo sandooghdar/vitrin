@@ -363,30 +363,52 @@
         </div>`;
       }
 
-      // ── تب نیازها (خواندن رایگان؛ گزارش‌های تخلف فقط با درخواست، از تابع) ──
+      // ── تب نیازها (همه‌چیز خواندن مستقیم REST — رایگان؛ گزارش‌ها هم خودکار) ──
       let reportsMap = null;
+      async function fetchReports() {
+        const reports = await rest('need_reports?select=need_id,visitor,created_at&order=created_at.desc');
+        const m = new Map();
+        for (const r of reports) {
+          const id = Number(r.need_id);
+          const g = m.get(id) || { count: 0, last: '' };
+          g.count++;
+          if (!g.last || String(r.created_at) > g.last) g.last = String(r.created_at);
+          m.set(id, g);
+        }
+        return m;
+      }
       async function renderNeeds() {
         setStatus('در حال خواندن نیازها…');
-        const [needs, answers] = await Promise.all([
-          rest('needs?select=*&order=created_at.desc'),
-          rest('need_answers?select=need_id'),
-        ]);
+        let needs, answers, reps;
+        try {
+          [needs, answers, reps] = await Promise.all([
+            rest('needs?select=*&order=created_at.desc'),
+            rest('need_answers?select=need_id'),
+            fetchReports(),
+          ]);
+        } catch (e) {
+          // اگر خواندن need_reports برای anon بسته باشد، بقیهٔ تب سالم می‌ماند
+          [needs, answers] = await Promise.all([
+            rest('needs?select=*&order=created_at.desc'),
+            rest('need_answers?select=need_id'),
+          ]);
+          reps = new Map();
+          setStatus('گزارش‌ها خوانده نشد: دسترسی خواندن need_reports باز نیست');
+        }
+        reportsMap = reps;
         const ansCount = new Map();
         for (const a of answers) {
           const id = Number(a.need_id);
           ansCount.set(id, (ansCount.get(id) || 0) + 1);
         }
+        const titleOf = new Map(needs.map(n => [Number(n.id), n.title]));
         setStatus('');
         const repSection = `<div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <span class="muted">گزارش‌های تخلف (دریافتش ۱ فراخوانی از سهمیه دارد)</span>
-            <button data-act="loadReports">${reportsMap ? 'به‌روزرسانی گزارش‌ها' : 'دریافت گزارش‌ها'}</button>
-          </div>
-          ${reportsMap ? ([...reportsMap.values()].length
-            ? [...reportsMap.values()].sort((a, b) => b.count - a.count).map(g =>
-                `<div class="act-row"><span>${esc(g.title)} <span class="${g.count >= 3 ? 'reports-red' : 'muted'}">${fa(g.count)} گزارش</span></span><span class="when">${when(g.last)}</span></div>`).join('')
-            : '<div class="muted" style="margin-top:6px">هیچ گزارشی ثبت نشده است</div>')
-            : ''}</div>`;
+          <div class="muted">گزارش‌های تخلف — خواندن مستقیم و رایگان؛ با «تازه‌سازی» به‌روز می‌شود</div>
+          ${[...reportsMap.entries()].length
+            ? [...reportsMap.entries()].sort((a, b) => b[1].count - a[1].count).map(([id, g]) =>
+                `<div class="act-row"><span>${esc(titleOf.get(id) || `نیاز #${id}`)} <span class="${g.count >= 3 ? 'reports-red' : 'muted'}">${fa(g.count)} گزارش</span></span><span class="when">${when(g.last)}</span></div>`).join('')
+            : '<div class="muted" style="margin-top:6px">هیچ گزارشی ثبت نشده است</div>'}</div>`;
         document.getElementById('view').innerHTML = repSection + (needs.map(n => {
           const rep = reportsMap && reportsMap.get(Number(n.id));
           return `<div class="row" data-id="${n.id}">
@@ -418,17 +440,6 @@
         const act = btn.dataset.act;
 
         try {
-          if (act === 'loadReports') {
-            btn.disabled = true;
-            const { reports } = await callAdmin('listReports', {}, false);
-            reportsMap = new Map();
-            for (const r of reports) {
-              reportsMap.set(Number(r.need_id), { title: r.title, count: r.count, last: r.last_report });
-            }
-            setStatus('گزارش‌ها دریافت شد ✓');
-            renderNeeds();
-            return;
-          }
           if (act === 'edit') {
             const c = channelsCache.find(x => x.id === id);
             if (c) openEdit(row, c);

@@ -82,12 +82,21 @@
     var s = getSession();
     if (s && s.token) {
       var c = lsGet(cacheKey(), null);
-      if (!fresh && c && Date.now() - c.at < CACHE_MS && Array.isArray(c.items)) {
+      // کش: اگر اعلان خوانده‌نشده دارد ۱۰ دقیقه، وگرنه فقط ۲ دقیقه — تا
+      // اعلان تازه بی‌صدا نماند و نشان زنگوله تا ۲ دقیقه تازه شود.
+      var ttl = (c && c.ttl) || CACHE_MS;
+      if (!fresh && c && Date.now() - c.at < ttl && Array.isArray(c.items)) {
         return Promise.resolve({ items: c.items, authed: true });
       }
       return callFn("notif_list", { token: s.token }).then(function (j) {
         if (j && j.ok && Array.isArray(j.notifications)) {
-          lsSet(cacheKey(), { at: Date.now(), items: j.notifications });
+          var unread = 0;
+          j.notifications.forEach(function (n) { if (!n.read) unread++; });
+          lsSet(cacheKey(), {
+            at: Date.now(),
+            items: j.notifications,
+            ttl: unread > 0 ? CACHE_MS : 2 * 60 * 1000,
+          });
           return { items: j.notifications, authed: true };
         }
         return { items: [], authed: true };
@@ -252,4 +261,9 @@
 
   // وقتی کاربر وارد/خارج شد، نشان تازه شود
   window.addEventListener("vtr:auth", refreshBadge);
+  // برگشت به صفحه از حافظهٔ مرورگر (bfcache): صفحه ریلود نمی‌شود، پس نشان
+  // دستی تازه شود (کشِ کوتاهِ «۰ خوانده‌نشده» جلوی سهمیه‌خوری را می‌گیرد)
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted) refreshBadge();
+  });
 })();
