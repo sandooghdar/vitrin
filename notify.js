@@ -94,19 +94,21 @@
 
   /* ---------- ظاهر ---------- */
   var CSS = ""
-    + ".vtr-bell{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:38px;height:38px;"
-    + "border:1px solid var(--line,#e5e7eb);border-radius:5px;background:var(--card,#fff);display:flex;"
-    + "align-items:center;justify-content:center;cursor:pointer;color:var(--ink,#111);padding:0}"
-    + ".vtr-bell svg{width:20px;height:20px}"
+    + ".vtr-bell{flex:0 0 auto;width:38px;height:38px;"
+    + "border:1px solid var(--border,#e5e7eb);border-radius:5px;background:var(--card,#fff);display:flex;"
+    + "align-items:center;justify-content:center;cursor:pointer;color:var(--ink,#111);padding:0;"
+    + "position:relative}"
+    + ".vtr-bell svg{width:20px;height:20px;pointer-events:none}"
     + ".vtr-bell-badge{position:absolute;top:-6px;left:-6px;min-width:17px;height:17px;border-radius:9px;"
     + "background:var(--danger,#e11d48);color:#fff;font-size:11px;font-weight:700;line-height:17px;"
-    + "text-align:center;padding:0 4px;font-family:inherit}"
-    + ".vtr-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:90;opacity:0;transition:opacity .2s}"
-    + ".vtr-sheet-bg.on{opacity:1}"
+    + "text-align:center;padding:0 4px;font-family:inherit;pointer-events:none}"
+    + ".vtr-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:90;opacity:0;"
+    + "pointer-events:none;transition:opacity .2s}"
+    + ".vtr-sheet-bg.on{opacity:1;pointer-events:auto}"
     + ".vtr-sheet{position:fixed;left:0;right:0;bottom:0;z-index:91;background:var(--card,#fff);"
     + "border-radius:5px 5px 0 0;max-height:78vh;display:flex;flex-direction:column;"
-    + "transform:translateY(100%);transition:transform .25s ease;font-family:inherit}"
-    + ".vtr-sheet.on{transform:translateY(0)}"
+    + "transform:translateY(100%);transition:transform .25s ease;font-family:inherit;pointer-events:none}"
+    + ".vtr-sheet.on{transform:translateY(0);pointer-events:auto}"
     + ".vtr-sheet-head{display:flex;align-items:center;justify-content:space-between;"
     + "padding:14px 16px;border-bottom:1px solid var(--line,#e5e7eb)}"
     + ".vtr-sheet-head b{font-size:15px}"
@@ -156,9 +158,11 @@
   }
 
   function mount() {
-    var host = document.querySelector(".app-header") || document.querySelector("header");
+    // زنگوله عضو ردیف هدر است (کنار عنوان، سمت چپ)؛ نه روی جستجو
+    var host = document.querySelector(".header-row")
+      || document.querySelector(".needs-head")
+      || (document.querySelector(".app-header") || document.querySelector("header"));
     if (!host) return false;
-    if (getComputedStyle(host).position === "static") host.style.position = "relative";
     build();
     host.appendChild(btn);
     refreshBadge();
