@@ -333,6 +333,9 @@ Deno.serve(async (req) => {
     return fail("bad_json", "بدنهٔ JSON نامعتبر است");
   }
   const action = body.action;
+  // در تب Logs پنل، هر فراخوانی با نام اکشنش دیده می‌شود تا مشخص باشد
+  // سهمیه صرف چه چیزی می‌شود (notif_list، verify، me، …)
+  console.log("auth-otp action:", action);
 
   try {
     // ─────────────── request: ارسال کد ───────────────
