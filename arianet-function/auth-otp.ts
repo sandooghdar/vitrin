@@ -696,6 +696,45 @@ Deno.serve(async (req) => {
       return json({ ok: true, phone });
     }
 
+    // ─────────────── notif_list: اعلان‌های کاربر (همگانی + شخصی) ───────────────
+    if (action === "notif_list") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+      const notifs = await restSelect(REST, KEY, "notifications",
+        `select=id,title,body,kind,created_at&or=(user_id.is.null,user_id.eq.${user.id})&order=created_at.desc&limit=50`);
+      const reads = await restSelect(REST, KEY, "notification_reads",
+        `select=notification_id&user_id=eq.${user.id}`);
+      const readSet = new Set(reads.map((r) => r.notification_id));
+      return json({
+        ok: true,
+        notifications: notifs.map((n) => ({
+          id: n.id, title: n.title, body: n.body, kind: n.kind,
+          created_at: n.created_at, read: readSet.has(n.id),
+        })),
+      });
+    }
+
+    // ─────────────── notif_read: علامت‌گذاری اعلان‌ها به‌عنوان خوانده‌شده ───────────────
+    if (action === "notif_read") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "نشست معتبر نیست؛ دوباره وارد شو", 401);
+      const ids = Array.isArray(body.ids)
+        ? body.ids.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+        : [];
+      if (!ids.length) return fail("bad_ids", "شناسهٔ اعلان لازم است");
+      // فقط اعلان‌هایی که واقعاً همگانی‌اند یا مال همین کاربرند
+      const owned = await restSelect(REST, KEY, "notifications",
+        `select=id&id=in.(${ids.join(",")})&or=(user_id.is.null,user_id.eq.${user.id})`);
+      if (!owned.length) return json({ ok: true, marked: 0 });
+      const resp = await fetch(`${REST}/notification_reads`, {
+        method: "POST",
+        headers: { ...restHeaders(KEY), Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: JSON.stringify(owned.map((n) => ({ notification_id: n.id, user_id: user.id }))),
+      });
+      if (!resp.ok) throw new Error(`rest insert notification_reads: ${resp.status} ${await resp.text()}`);
+      return json({ ok: true, marked: owned.length });
+    }
+
     return fail("bad_action", "اکشن ناشناخته است");
   } catch (e) {
     console.error("auth-otp خطا:", e);
