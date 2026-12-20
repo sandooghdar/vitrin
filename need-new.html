@@ -115,6 +115,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
+  <script src="auth.js"></script>
   <script src="needs-data.js"></script>
   <script>
     const FA = '۰۱۲۳۴۵۶۷۸۹';
@@ -186,7 +187,27 @@
         }
 
         submitBtn.textContent = 'در حال ثبت...';
-        const created = await NeedsStore.createNeed(data);
+        let created = null;
+        const sess = (window.VitrinAuth && window.VitrinAuth.current) ? window.VitrinAuth.current() : null;
+        if (sess && sess.token) {
+          // کاربر واردشده: ثبت از طریق تابع تا سازندهٔ نیاز شناسایی شود و اعلان «پاسخ گرفت» برسد
+          const res = await fetch(cfg.FN_AUTH, {
+            method: 'POST',
+            headers: { 'apikey': cfg.ANON_KEY, 'Authorization': 'Bearer ' + cfg.ANON_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'need_create', token: sess.token, ...data, visitor: NeedsStore.visitor }),
+          });
+          const j = await res.json().catch(() => null);
+          if (j && j.ok && j.need) created = j.need;
+          else if (j && j.code === 'daily_limit') {
+            showToast('سهمیهٔ امروزت پر شد. فردا برگرد!');
+            submitBtn.disabled = false; submitBtn.textContent = 'ثبت نیاز';
+            return;
+          } else {
+            throw new Error((j && (j.error || j.code)) || 'need_create failed');
+          }
+        } else {
+          created = await NeedsStore.createNeed(data);
+        }
 
         if (created && created.id) {
           location.href = `need.html?id=${created.id}`;

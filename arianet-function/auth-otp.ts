@@ -696,6 +696,36 @@ Deno.serve(async (req) => {
       return json({ ok: true, phone });
     }
 
+    // ─────────────── need_create: ثبت نیاز برای کاربر واردشده (سازنده شناسایی‌شده) ───────────────
+    if (action === "need_create") {
+      const user = await sessionUser(REST, KEY, body.token);
+      if (!user) return fail("bad_session", "برای ثبت نیاز اول وارد حساب کاربری شو", 401);
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const category = typeof body.category === "string" ? body.category.trim() : "";
+      const description = typeof body.description === "string" ? body.description.trim() : "";
+      const location = typeof body.location === "string" ? body.location.trim() : "";
+      const visitor = typeof body.visitor === "string" && body.visitor.length <= 40 ? body.visitor : null;
+      if (title.length < 5 || title.length > 80) return fail("bad_title", "عنوان باید ۵ تا ۸۰ حرف باشد");
+      if (!category) return fail("bad_category", "دسته را انتخاب کن");
+      if (description.length > 300) return fail("bad_description", "توضیح حداکثر ۳۰۰ حرف است");
+      if (location.length > 60) return fail("bad_location", "موقعیت حداکثر ۶۰ حرف است");
+      // سقف ۳ نیاز در ۲۴ ساعت، این‌بار سمت سرور و بر پایهٔ حساب واقعی
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const mine = await restSelect(REST, KEY, "needs",
+        `select=id&creator_user_id=eq.${user.id}&created_at=gte.${encodeURIComponent(since)}`);
+      if (mine.length >= 3) return fail("daily_limit", "سهمیهٔ امروزت پر شد. فردا برگرد!", 429);
+      const created = await restInsert(REST, KEY, "needs", {
+        title,
+        description: description || null,
+        category,
+        location: location || null,
+        visitor,
+        status: "open",
+        creator_user_id: user.id,
+      });
+      return json({ ok: true, need: created });
+    }
+
     // ─────────────── notif_list: اعلان‌های کاربر (همگانی + شخصی) ───────────────
     if (action === "notif_list") {
       const user = await sessionUser(REST, KEY, body.token);
