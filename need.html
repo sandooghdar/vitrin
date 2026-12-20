@@ -347,8 +347,17 @@
           }
         });
 
-        // نمایش دکمهٔ پاسخ شناور
-        fabAnswer.hidden = false;
+        // دکمهٔ پاسخ شناور: سازندهٔ نیاز خودش دکمهٔ پاسخ نمی‌بیند
+        const sess = (window.VitrinAuth && window.VitrinAuth.current) ? window.VitrinAuth.current() : null;
+        const isOwner = !!(sess && sess.user && sess.user.id && need.creator_user_id === sess.user.id);
+        fabAnswer.hidden = isOwner;
+        if (isOwner) {
+          const ownerNote = document.createElement('p');
+          ownerNote.className = 'empty-answers';
+          ownerNote.style.marginTop = '12px';
+          ownerNote.textContent = 'این نیاز خودت است؛ وقتی کانالی پاسخ داد، زنگولهٔ هدر خبر می‌دهد.';
+          document.getElementById('needContainer').appendChild(ownerNote);
+        }
 
       } catch (exc) {
         console.error(exc);

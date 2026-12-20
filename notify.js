@@ -23,11 +23,11 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   var SEEN_KEY = "vtr_notif_seen";       // ناشناس: شناسه‌های دیده‌شده
-  var CACHE_KEY = "vtr_notif_cache";     // کاربر: کش notif_list (۱۰ دقیقه)
+  var CACHE_KEY = "vtr_notif_cache_v2";  // کاربر: کش notif_list (۱۰ دقیقه) — نسخهٔ ۲ بعد از فیکس FN_AUTH
   var CACHE_MS = 10 * 60 * 1000;
 
   function callFn(action, body) {
-    return fetch(cfg.FN_AUTH, {
+    return fetch(cfg.AUTH_FUNCTION_URL, {
       method: "POST",
       headers: { "apikey": cfg.ANON_KEY, "Authorization": "Bearer " + cfg.ANON_KEY, "Content-Type": "application/json" },
       body: JSON.stringify(Object.assign({ action: action }, body || {}))
