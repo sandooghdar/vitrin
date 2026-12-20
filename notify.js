@@ -16,8 +16,18 @@
     });
   }
   function getSession() {
-    try { return window.VitrinAuth && window.VitrinAuth.current ? window.VitrinAuth.current() : null; }
-    catch (e) { return null; }
+    // نشست از VitrinAuth (صفحات با auth.js) یا مستقیم از localStorage —
+    // زنگوله در همهٔ صفحات کاربر واردشده را بشناسد، نه فقط profile/register.
+    try {
+      if (window.VitrinAuth && window.VitrinAuth.current) {
+        var s = window.VitrinAuth.current();
+        if (s && s.token) return s;
+      }
+      var raw = localStorage.getItem("vtr_session");
+      if (!raw) return null;
+      var sess = JSON.parse(raw);
+      return (sess && sess.token && sess.user && sess.user.id) ? sess : null;
+    } catch (e) { return null; }
   }
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }

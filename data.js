@@ -22,6 +22,20 @@
     return id;
   }
 
+  // شناسهٔ رأی‌دهنده: اگر کاربر واردشده باشد، شناسهٔ حسابش (پایدار در برابر
+  // پاک‌کردن کوکی/دادهٔ سایت) وگرنه شناسهٔ مرورگر. رأی تکراری همان آدم دیگر
+  // با پاک‌کردن کوکی ثبت نمی‌شود؛ دیتابیس هم با همین شناسه یکتا می‌شمارد.
+  function visitorId() {
+    try {
+      const raw = localStorage.getItem('vtr_session');
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && s.user && s.user.id) return 'a' + s.user.id;
+      }
+    } catch {}
+    return getUserId();
+  }
+
   function todayKey(d = new Date()) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
@@ -199,9 +213,10 @@
       if (this.remainingVotes() <= 0) return { ok: false, reason: 'no-votes' };
 
       const ch = this.data.channels.find(c => String(c.id) === String(channelId));
+      const visitor = visitorId();
       const voteRow = {
         channel_id: Number(channelId),
-        user_id: this.userId,
+        user_id: visitor,
         date: todayKey(),
         created_at: new Date().toISOString(),
       };
@@ -219,7 +234,7 @@
       try {
         const res = await api('rpc/cast_vote', {
           method: 'POST',
-          body: JSON.stringify({ p_channel_id: String(channelId), p_visitor: this.userId }),
+          body: JSON.stringify({ p_channel_id: String(channelId), p_visitor: visitor }),
         });
         const newCount = Array.isArray(res)
           ? Number(res[0]?.cast_vote ?? res[0]?.votes ?? res[0])

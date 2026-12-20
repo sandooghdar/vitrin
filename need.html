@@ -347,9 +347,17 @@
           }
         });
 
-        // دکمهٔ پاسخ شناور: سازندهٔ نیاز خودش دکمهٔ پاسخ نمی‌بیند
-        const sess = (window.VitrinAuth && window.VitrinAuth.current) ? window.VitrinAuth.current() : null;
-        const isOwner = !!(sess && sess.user && sess.user.id && need.creator_user_id === sess.user.id);
+        // دکمهٔ پاسخ شناور: سازندهٔ نیاز خودش دکمهٔ پاسخ نمی‌بیند.
+        // need.html خودش auth.js را لود نمی‌کند؛ نشست را مستقیم از
+        // localStorage می‌خوانیم (همان قالب vtr_session که auth.js می‌نویسد).
+        let sess = (window.VitrinAuth && window.VitrinAuth.current) ? window.VitrinAuth.current() : null;
+        if (!sess) {
+          try {
+            const raw = localStorage.getItem('vtr_session');
+            if (raw) { const s = JSON.parse(raw); if (s && s.token && s.user && s.user.id) sess = s; }
+          } catch (e) { /* بدون نشست */ }
+        }
+        const isOwner = !!(sess && sess.user && sess.user.id && String(need.creator_user_id) === String(sess.user.id));
         fabAnswer.hidden = isOwner;
         if (isOwner) {
           const ownerNote = document.createElement('p');
