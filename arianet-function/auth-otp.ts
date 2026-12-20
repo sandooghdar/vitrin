@@ -305,6 +305,19 @@ async function verifyEitaaInitData(initData: string): Promise<{ ok: boolean; use
   }
 }
 
+// ── ادغام دو حساب یک آدم: «یک آدم، یک حساب» ──
+// وقتی همان شناسهٔ ایتا هم به حسابِ بدون شماره (ساختهٔ برنامک) و هم به حسابِ
+// شماره‌دار رسیده باشد، همهٔ ردیف‌های حساب مبدأ (کانال‌ها، نیازها، اعلان‌ها،
+// نشست‌ها) به مقصد منتقل و حساب مبدأ حذف می‌شود. مقصد همیشه حساب شماره‌دار است.
+async function mergeUsers(REST: string, KEY: string, fromId: unknown, toId: unknown): Promise<void> {
+  if (fromId == null || toId == null || String(fromId) === String(toId)) return;
+  await restPatch(REST, KEY, "channels", `owner_user_id=eq.${fromId}`, { owner_user_id: toId });
+  await restPatch(REST, KEY, "needs", `creator_user_id=eq.${fromId}`, { creator_user_id: toId });
+  await restPatch(REST, KEY, "notifications", `user_id=eq.${fromId}`, { user_id: toId });
+  await restPatch(REST, KEY, "sessions", `user_id=eq.${fromId}`, { user_id: toId });
+  await restDelete(REST, KEY, "app_users", `id=eq.${fromId}`);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return fail("bad_method", "فقط POST", 405);
@@ -435,15 +448,25 @@ Deno.serve(async (req) => {
 
       await restPatch(REST, KEY, "otp_codes", `id=eq.${row.id}`, { used: true });
 
-      // کاربر: پیدا یا ساختن — اول شماره، بعد هویت ایتا، بعد ساخت تازه
+      // کاربر: پیدا یا ساختن — اول شماره، بعد هویت ایتا، بعد ساخت تازه.
+      // اگر همان شناسه هم به حساب شماره‌دار و هم به حساب برنامکی (بدون شماره)
+      // رسیده باشد، دو حساب یکی می‌شوند (ادغام در حساب شماره‌دار) تا «یک آدم
+      // یک حساب» بماند و پچ هویت به ۴۰۹ نخورد.
       let user: Record<string, unknown> | null = null;
       if (phone) {
         const byPhone = await restSelect(REST, KEY, "app_users", `phone=eq.${phone}&limit=1`);
         if (byPhone.length) user = byPhone[0] as Record<string, unknown>;
       }
-      if (!user && chatIdRaw) {
+      if (chatIdRaw) {
         const byEitaa = await restSelect(REST, KEY, "app_users", `eitaa_user_id=eq.${chatIdRaw}&limit=1`);
-        if (byEitaa.length) user = byEitaa[0] as Record<string, unknown>;
+        if (byEitaa.length) {
+          const eitaaUser = byEitaa[0] as Record<string, unknown>;
+          if (!user) {
+            user = eitaaUser;
+          } else if (String(eitaaUser.id) !== String(user.id)) {
+            await mergeUsers(REST, KEY, eitaaUser.id, user.id);
+          }
+        }
       }
       if (!user) {
         user = await restInsert(REST, KEY, "app_users",
@@ -563,8 +586,13 @@ Deno.serve(async (req) => {
       } else {
         await restInsert(REST, KEY, "eitaa_links", { phone, chat_id: row.chat_id });
       }
-      // هویت ایتا روی خود کاربر هم ثبت می‌شود (برای ورود با برنامک)
+      // هویت ایتا روی خود کاربر هم ثبت می‌شود (برای ورود با برنامک)؛ اگر همان
+      // شناسه به حساب دیگری (برنامکیِ بدون شماره) رسیده باشد، ادغام می‌شوند.
       if (!user.eitaa_user_id) {
+        const holder = await restSelect(REST, KEY, "app_users", `eitaa_user_id=eq.${row.chat_id}&limit=1`);
+        if (holder.length && String((holder[0] as Record<string, unknown>).id) !== String(user.id)) {
+          await mergeUsers(REST, KEY, (holder[0] as Record<string, unknown>).id, user.id);
+        }
         await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { eitaa_user_id: row.chat_id });
       }
       return json({ ok: true, chat_id: row.chat_id });
@@ -592,29 +620,33 @@ Deno.serve(async (req) => {
       const chatId = String(typeof rawId === "number" ? rawId : String(rawId).trim());
       const name = [eitaaUser.first_name, eitaaUser.last_name].filter(Boolean).join(" ").trim() || null;
 
-      // ۱) کاربر با همین هویت ایتا
+      // ۱) کاربر با همین هویت ایتا یا حساب شماره‌دارِ متصل به همان شناسه —
+      // اگر هر دو بودند و جدا بودند، ادغام در حساب شماره‌دار («یک آدم یک حساب»)
       let user: Record<string, unknown> | null = null;
       const byEitaa = await restSelect(REST, KEY, "app_users", `eitaa_user_id=eq.${chatId}&limit=1`);
-      if (byEitaa.length) {
-        user = byEitaa[0] as Record<string, unknown>;
-      } else {
-        // ۲) کاربر شماره‌ای که قبلاً همین شناسه به‌اش وصل شده (eitaa_links)
-        const links = await restSelect(REST, KEY, "eitaa_links", `select=phone&chat_id=eq.${chatId}&limit=1`);
-        if (links.length) {
-          const phone = String((links[0] as Record<string, unknown>).phone);
-          const byPhone = await restSelect(REST, KEY, "app_users", `phone=eq.${phone}&limit=1`);
-          if (byPhone.length) {
-            user = byPhone[0] as Record<string, unknown>;
-            if (!user.eitaa_user_id) {
-              await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { eitaa_user_id: chatId });
-              user.eitaa_user_id = chatId;
-            }
-          }
-        }
+      const links = await restSelect(REST, KEY, "eitaa_links", `select=phone&chat_id=eq.${chatId}&limit=1`);
+      let byPhone: Record<string, unknown> | null = null;
+      if (links.length) {
+        const linkPhone = String((links[0] as Record<string, unknown>).phone);
+        const rows = await restSelect(REST, KEY, "app_users", `phone=eq.${linkPhone}&limit=1`);
+        if (rows.length) byPhone = rows[0] as Record<string, unknown>;
       }
-      // ۳) کاربر تازهٔ بدون شماره
+      if (byPhone && byEitaa.length && String((byEitaa[0] as Record<string, unknown>).id) !== String(byPhone.id)) {
+        await mergeUsers(REST, KEY, (byEitaa[0] as Record<string, unknown>).id, byPhone.id);
+        user = byPhone;
+      } else if (byEitaa.length) {
+        user = byEitaa[0] as Record<string, unknown>;
+      } else if (byPhone) {
+        user = byPhone;
+      }
+      // ۲) کاربر تازهٔ بدون شماره
       if (!user) {
         user = await restInsert(REST, KEY, "app_users", { phone: null, eitaa_user_id: chatId, display_name: name });
+      }
+      // هویت ایتا روی حساب نهایی ثبت باشد (بعد از ادغام ممکن است خالی باشد)
+      if (!user.eitaa_user_id) {
+        await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { eitaa_user_id: chatId });
+        user.eitaa_user_id = chatId;
       }
       if (name && !user.display_name) {
         await restPatch(REST, KEY, "app_users", `id=eq.${user.id}`, { display_name: name });

@@ -23,8 +23,13 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   var SEEN_KEY = "vtr_notif_seen";       // ناشناس: شناسه‌های دیده‌شده
-  var CACHE_KEY = "vtr_notif_cache_v2";  // کاربر: کش notif_list (۱۰ دقیقه) — نسخهٔ ۲ بعد از فیکس FN_AUTH
   var CACHE_MS = 10 * 60 * 1000;
+  // کش notif_list (۱۰ دقیقه) — کلید به‌ازای حساب است تا سوییچ حساب، کشِ
+  // حساب قبلی را نشان ندهد. v2: بعد از فیکس FN_AUTH.
+  function cacheKey() {
+    var s = getSession();
+    return (s && s.user && s.user.id) ? "vtr_notif_cache_v2_u" + s.user.id : "vtr_notif_cache_v2_anon";
+  }
 
   function callFn(action, body) {
     return fetch(cfg.AUTH_FUNCTION_URL, {
@@ -66,13 +71,13 @@
   function fetchList(fresh) {
     var s = getSession();
     if (s && s.token) {
-      var c = lsGet(CACHE_KEY, null);
+      var c = lsGet(cacheKey(), null);
       if (!fresh && c && Date.now() - c.at < CACHE_MS && Array.isArray(c.items)) {
         return Promise.resolve({ items: c.items, authed: true });
       }
       return callFn("notif_list", { token: s.token }).then(function (j) {
         if (j && j.ok && Array.isArray(j.notifications)) {
-          lsSet(CACHE_KEY, { at: Date.now(), items: j.notifications });
+          lsSet(cacheKey(), { at: Date.now(), items: j.notifications });
           return { items: j.notifications, authed: true };
         }
         return { items: [], authed: true };
@@ -201,7 +206,7 @@
         }
         currentItems.forEach(function (x) { x.read = true; });
         setBadge(0);
-        lsSet(CACHE_KEY, { at: Date.now(), items: currentItems });
+        lsSet(cacheKey(), { at: Date.now(), items: currentItems });
       }
     });
   }
